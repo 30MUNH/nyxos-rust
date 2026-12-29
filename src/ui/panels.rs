@@ -1,0 +1,401 @@
+use super::*;
+use crate::{
+    mobile::Mobile,
+    terminal::{SHELL, Terminal, forge},
+};
+use std::time::Duration;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Tool {
+    Logs,
+    Diff,
+    Preview,
+    Shell,
+}
+impl Tool {
+    fn title(self) -> &'static str {
+        match self {
+            Self::Logs => "Nhật ký",
+            Self::Diff => "Diff",
+            Self::Preview => "Tệp",
+            Self::Shell => "Terminal",
+        }
+    }
+}
+#[derive(Default)]
+pub(super) struct Panels {
+    pub tool: Option<Tool>,
+    shells: HashMap<u64, Terminal>,
+    remote: String,
+    slots: [Option<u64>; 4],
+    count: usize,
+    mobile: Option<Mobile>,
+    last: Option<Instant>,
+    result: String,
+    source: Option<u64>,
+    request: Option<Receiver<Result<String>>>,
+}
+
+fn trace(ui: &mut egui::Ui, engine: &Engine, id: u64) {
+    let Some(i) = engine.index(id) else { return };
+    let s = &engine.sessions[i];
+    egui::ScrollArea::vertical()
+        .id_salt(("live", id))
+        .stick_to_bottom(true)
+        .show(ui, |ui| {
+            if let Some(t) = s
+                .active()
+                .and_then(|n| s.turns.get(n))
+                .or_else(|| s.turns.last())
+            {
+                ui.small(context::truncate(&t.text, 290));
+                for item in &t.entries[t.entries.len().saturating_sub(80)..] {
+                    let color = match item.kind.as_str() {
+                        "error" => RED,
+                        "assistant" => TEXT,
+                        "tool" => ACCENT,
+                        _ => SECONDARY,
+                    };
+                    ui.colored_label(
+                        color,
+                        RichText::new(context::truncate(&item.text, 1600))
+                            .monospace()
+                            .size(12.5),
+                    );
+                }
+            } else {
+                ui.weak("Chưa có lượt");
+            }
+            if let Some((_, text)) = engine.live.get(&id) {
+                ui.label(context::truncate(text, 2400));
+            }
+        });
+}
+impl Desktop {
+    pub(super) fn panel_tick(&mut self, ctx: &egui::Context) {
+        if let Some(m) = &self.panels.mobile {
+            if self
+                .panels
+                .last
+                .is_none_or(|last| last.elapsed() >= Duration::from_secs(2))
+            {
+                m.update(&self.engine.sessions);
+                self.panels.last = Some(Instant::now());
+            }
+            ctx.request_repaint_after(Duration::from_secs(2));
+        }
+        for shell in self.panels.shells.values_mut() {
+            shell.drain();
+        }
+    }
+    pub(super) fn tool_picker(&mut self, ui: &mut egui::Ui) {
+        ui.menu_button("Bố cục", |ui| {
+            for tool in [Tool::Logs, Tool::Diff, Tool::Preview, Tool::Shell] {
+                if ui
+                    .selectable_label(
+                        self.panels.tool == Some(tool) && self.view == View::Expanded,
+                        format!("Chat + {}", tool.title()),
+                    )
+                    .clicked()
+                {
+                    self.panels.tool = Some(tool);
+                    self.view = View::Expanded;
+                    self.pane = Pane::Chat;
+                    self.side = false;
+                    ui.close_menu();
+                }
+            }
+            if ui.button("Lưới 2–4 agent").clicked() {
+                self.desk.page = Some(Page::Grid);
+                ui.close_menu();
+            }
+            if ui.button("Cần xử lý").clicked() {
+                self.desk.page = Some(Page::Activity);
+                ui.close_menu();
+            }
+        });
+    }
+    pub(super) fn tool_panel(&mut self, ctx: &egui::Context) {
+        let Some(tool) = self.panels.tool else { return };
+        if self.view != View::Expanded || self.pane != Pane::Chat {
+            self.panels.tool = None;
+            return;
+        }
+        let width = ctx.available_rect().width();
+        if width < 790. {
+            if self.side {
+                self.side = false;
+                ctx.request_repaint();
+            } else {
+                self.panels.tool = None;
+                self.note("Mở rộng cửa sổ hoặc giảm mức thu phóng để chia bảng.");
+            }
+            return;
+        }
+        egui::SidePanel::right("work-panel")
+            .width_range(370. ..=width - MIN_CHAT)
+            .default_width((width * 0.48).min(690.))
+            .frame(egui::Frame::NONE.fill(PANEL).inner_margin(12))
+            .show(ctx, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.strong(tool.title());
+                    if let Some(id) = self.engine.settings.current {
+                        ui.small(format!("#{id}"));
+                    }
+                    if ui.button("Đóng bảng").clicked() {
+                        self.panels.tool = None;
+                    }
+                });
+                ui.separator();
+                ui.push_id(tool.title(), |ui| match tool {
+                    Tool::Diff => self.review_ui(ui),
+                    Tool::Preview => self.files_ui(ui),
+                    Tool::Logs => {
+                        if let Some(id) = self.engine.settings.current {
+                            trace(ui, &self.engine, id)
+                        }
+                    }
+                    Tool::Shell => self.terminal_ui(ui),
+                });
+            });
+    }
+    pub(super) fn grid_ui(&mut self, ui: &mut egui::Ui) {
+        let mut rows = self.engine.sessions.iter().collect::<Vec<_>>();
+        rows.sort_by_key(|s| {
+            (
+                s.active().is_none(),
+                !s.attention(),
+                std::cmp::Reverse(s.updated),
+            )
+        });
+        let p = &mut self.panels;
+        if p.count == 0 {
+            p.count = 2;
+            for (slot, s) in p.slots.iter_mut().zip(&rows) {
+                *slot = Some(s.id);
+            }
+        }
+        ui.horizontal(|ui| {
+            for n in 2..=4 {
+                ui.selectable_value(&mut p.count, n, format!("{n} phiên"));
+            }
+        });
+        ui.add_space(8.);
+        let mut open = None;
+        let height = (ui.available_height() / p.count.div_ceil(2) as f32 - 12.).max(120.);
+        for row in 0..p.count.div_ceil(2) {
+            ui.columns(2, |columns| {
+                for (col, ui) in columns.iter_mut().enumerate() {
+                    let n = row * 2 + col;
+                    if n >= p.count {
+                        continue;
+                    }
+                    ui.push_id(n, |ui| {
+                        ui.set_max_height(height);
+                        egui::Frame::NONE
+                            .fill(PANEL)
+                            .corner_radius(8.)
+                            .inner_margin(10)
+                            .show(ui, |ui| {
+                                ui.set_min_height(height - 22.);
+                                ui.horizontal_wrapped(|ui| {
+                                    egui::ComboBox::from_id_salt("slot")
+                                        .selected_text(
+                                            p.slots[n].map_or("Chọn phiên".into(), |id| {
+                                                format!("#{id}")
+                                            }),
+                                        )
+                                        .show_ui(ui, |ui| {
+                                            for s in &rows {
+                                                ui.selectable_value(
+                                                    &mut p.slots[n],
+                                                    Some(s.id),
+                                                    format!(
+                                                        "#{} · {} · {}",
+                                                        s.id,
+                                                        s.role.name,
+                                                        context::truncate(s.display(), 32)
+                                                    ),
+                                                );
+                                            }
+                                        });
+                                    if let Some(id) = p.slots[n]
+                                        && let Some(i) = self.engine.index(id)
+                                    {
+                                        let s = &self.engine.sessions[i];
+                                        ui.colored_label(
+                                            status_color(s.status()),
+                                            format!("{} · {}", s.role.name, s.status_label("Mới")),
+                                        );
+                                        if ui.button("Mở").clicked() {
+                                            open = Some(id)
+                                        }
+                                    }
+                                });
+                                if let Some(id) = p.slots[n] {
+                                    trace(ui, &self.engine, id)
+                                }
+                            });
+                    });
+                }
+            });
+            ui.add_space(6.);
+        }
+        if let Some(id) = open {
+            self.select(id)
+        }
+    }
+    fn terminal_ui(&mut self, ui: &mut egui::Ui) {
+        let Some(i) = self.engine.selected() else {
+            ui.label("Chọn phiên trước khi mở terminal.");
+            return;
+        };
+        let session = &self.engine.sessions[i];
+        let id = session.id;
+        let p = &mut self.panels;
+        if let Some(shell) = p.shells.get_mut(&id) {
+            let exited = shell.drain();
+            let mut close = false;
+            let mut error = None;
+            ui.horizontal_wrapped(|ui| {
+                ui.label(if shell.target.is_empty() {
+                    SHELL
+                } else {
+                    &shell.target
+                });
+                if ui.button("Ctrl+C").clicked() {
+                    error = shell.send(vec![3]).err();
+                }
+                if ui.button("Xóa màn hình").clicked() {
+                    shell.screen.clear();
+                }
+                close = ui.button("Kết thúc").clicked();
+            });
+            egui::ScrollArea::both()
+                .stick_to_bottom(true)
+                .max_height((ui.available_height() - 58.).max(80.))
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    ui.monospace(&shell.screen);
+                });
+            if exited {
+                ui.colored_label(GOLD, "Đã thoát");
+            } else {
+                ui.horizontal(|ui| {
+                    let input = ui.add(
+                        egui::TextEdit::singleline(&mut shell.line)
+                            .desired_width((ui.available_width() - 65.).max(100.))
+                            .hint_text("Nhập lệnh"),
+                    );
+                    if ui.button("Chạy").clicked()
+                        || input.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter))
+                    {
+                        error = shell.send_line().err();
+                        if error.is_none() {
+                            shell.line.clear();
+                        }
+                        input.request_focus();
+                    }
+                });
+            }
+            if close {
+                p.shells.remove(&id);
+            }
+            if let Some(e) = error {
+                self.error(e)
+            }
+        } else {
+            ui.label(session.cwd.display().to_string());
+            ui.small("Shell chạy bằng quyền người dùng. Kết thúc shell trước khi đóng bảng nếu muốn dừng tiến trình.");
+            let local = ui.button(format!("Mở {SHELL}")).clicked();
+            ui.separator();
+            ui.add(
+                egui::TextEdit::singleline(&mut p.remote).hint_text("user@host hoặc bí danh SSH"),
+            );
+            let remote = ui
+                .add_enabled(!p.remote.is_empty(), egui::Button::new("Kết nối SSH"))
+                .clicked();
+            if local || remote {
+                match Terminal::start(&session.cwd, if local { "" } else { &p.remote }, ui.ctx()) {
+                    Ok(shell) => {
+                        p.shells.insert(id, shell);
+                    }
+                    Err(e) => self.error(e),
+                }
+            }
+        }
+    }
+    pub(super) fn services_ui(&mut self, ui: &mut egui::Ui) {
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            let p = &mut self.panels;
+            ui.heading("Terminal và SSH");
+            ui.horizontal_wrapped(|ui| {
+                if ui.button("Mở bên cạnh chat").clicked() {
+                    self.desk.page = None;
+                    self.view = View::Expanded;
+                    self.pane = Pane::Chat;
+                    p.tool = Some(Tool::Shell);
+                    self.side = false;
+                }
+                let mut close = None;
+                for id in p.shells.keys() {
+                    if ui.button(format!("Kết thúc #{id}")).clicked() {
+                        close = Some(*id);
+                    }
+                }
+                if let Some(id) = close {
+                    p.shells.remove(&id);
+                }
+            });
+            ui.separator();
+            ui.heading("Theo dõi trên điện thoại");
+            if let Some(mobile) = &p.mobile {
+                let port = mobile.port;
+                ui.small(
+                    "Tạo đường hầm SSH từ điện thoại tới máy này, sau đó mở địa chỉ bên dưới.",
+                );
+                ui.monospace(format!("ssh -N -L {port}:127.0.0.1:{port} user@host"));
+                ui.monospace(&mobile.url);
+                if ui.button("Tắt chia sẻ").clicked() {
+                    p.mobile = None;
+                }
+            } else if ui.button("Bật xem trạng thái trên localhost").clicked() {
+                match Mobile::start() {
+                    Ok(m) => {
+                        m.update(&self.engine.sessions);
+                        p.mobile = Some(m);
+                    }
+                    Err(e) => self.engine.errors.push(e.to_string()),
+                }
+            }
+            ui.separator();
+            ui.heading("Git và CI/CD");
+            ui.small("Đọc 15 mục gần nhất qua gh hoặc glab trong thư mục phiên đã chọn.");
+            if let Some(i) = self.engine.selected() {
+                let s = &self.engine.sessions[i];
+                if let Some(rx) = &p.request
+                    && let Ok(result) = rx.try_recv()
+                {
+                    p.result = result.unwrap_or_else(|e| e.to_string());
+                    p.request = None;
+                }
+                ui.horizontal_wrapped(|ui| {
+                    for label in ["GitHub PR", "Actions", "GitLab MR", "Pipelines"] {
+                        if ui
+                            .add_enabled(p.request.is_none(), egui::Button::new(label))
+                            .clicked()
+                        {
+                            let cwd = s.cwd.clone();
+                            p.source = Some(s.id);
+                            p.result = format!("Đang đọc {label}…");
+                            p.request = Some(background(ui.ctx(), move || forge(&cwd, label)));
+                        }
+                    }
+                });
+                if p.source == Some(s.id) {
+                    ui.monospace(&p.result);
+                }
+            }
+        });
+    }
+}

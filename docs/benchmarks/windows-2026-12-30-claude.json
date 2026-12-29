@@ -1,0 +1,848 @@
+{
+ "mode": "claude",
+ "date": "2026-12-30",
+ "host": {
+  "os": "Windows 10.0.26300",
+  "arch": "AMD64",
+  "logical_cpus": 20,
+  "ram_gib": 16
+ },
+ "cli": "2.1.197 (Claude Code)",
+ "model": "sonnet",
+ "effort": "low",
+ "summary": {
+  "read": {
+   "direct": {
+    "correct": "8/8",
+    "wall_ms": {
+     "median": 5285.0,
+     "min": 4709,
+     "max": 6172
+    },
+    "net_tokens": {
+     "median": 29921.5,
+     "min": 29292,
+     "max": 30023
+    },
+    "session_peak_mib": {
+     "median": 787.6,
+     "min": 727.8,
+     "max": 797.1
+    },
+    "session_cpu_ms": {
+     "median": 8508.0,
+     "min": 7640,
+     "max": 9765
+    }
+   },
+   "nyxos": {
+    "correct": "8/8",
+    "wall_ms": {
+     "median": 5192.5,
+     "min": 4848,
+     "max": 6318
+    },
+    "net_tokens": {
+     "median": 29992.0,
+     "min": 29922,
+     "max": 30030
+    },
+    "session_peak_mib": {
+     "median": 777.7,
+     "min": 685.1,
+     "max": 800.4
+    },
+    "session_cpu_ms": {
+     "median": 8398.5,
+     "min": 7297,
+     "max": 9719
+    }
+   },
+   "paired_wall_diff_ms": {
+    "median": -18.0,
+    "min": -1164,
+    "max": 1169
+   }
+  },
+  "follow-up": {
+   "direct": {
+    "correct": "8/8",
+    "wall_ms": {
+     "median": 3698.0,
+     "min": 3423,
+     "max": 3950
+    },
+    "net_tokens": {
+     "median": 10211.5,
+     "min": 9891,
+     "max": 10264
+    },
+    "session_peak_mib": {
+     "median": 787.6,
+     "min": 727.8,
+     "max": 797.1
+    },
+    "session_cpu_ms": {
+     "median": 8508.0,
+     "min": 7640,
+     "max": 9765
+    }
+   },
+   "nyxos": {
+    "correct": "8/8",
+    "wall_ms": {
+     "median": 3955.5,
+     "min": 3542,
+     "max": 4977
+    },
+    "net_tokens": {
+     "median": 10244.5,
+     "min": 10212,
+     "max": 10262
+    },
+    "session_peak_mib": {
+     "median": 777.7,
+     "min": 685.1,
+     "max": 800.4
+    },
+    "session_cpu_ms": {
+     "median": 8398.5,
+     "min": 7297,
+     "max": 9719
+    }
+   },
+   "paired_wall_diff_ms": {
+    "median": 371.0,
+    "min": -169,
+    "max": 1554
+   }
+  },
+  "command": {
+   "direct": {
+    "correct": "8/8",
+    "wall_ms": {
+     "median": 6245.0,
+     "min": 5698,
+     "max": 9160
+    },
+    "net_tokens": {
+     "median": 29997.0,
+     "min": 29226,
+     "max": 50940
+    },
+    "session_peak_mib": {
+     "median": 761.0,
+     "min": 610.9,
+     "max": 789.5
+    },
+    "session_cpu_ms": {
+     "median": 4406.5,
+     "min": 3781,
+     "max": 5500
+    }
+   },
+   "nyxos": {
+    "correct": "8/8",
+    "wall_ms": {
+     "median": 6140.0,
+     "min": 5633,
+     "max": 7778
+    },
+    "net_tokens": {
+     "median": 29979.0,
+     "min": 29508,
+     "max": 30050
+    },
+    "session_peak_mib": {
+     "median": 775.7,
+     "min": 679.7,
+     "max": 804.1
+    },
+    "session_cpu_ms": {
+     "median": 4250.0,
+     "min": 3984,
+     "max": 5156
+    }
+   },
+   "paired_wall_diff_ms": {
+    "median": -97.0,
+    "min": -3154,
+    "max": 873
+   }
+  }
+ },
+ "rows": [
+  {
+   "task": "read",
+   "wall_ms": 5469,
+   "input": 91310,
+   "cached": 61549,
+   "output": 64,
+   "net_tokens": 29825,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "direct",
+   "trial": 1,
+   "session_peak_mib": 797.1,
+   "session_cpu_ms": 8640
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 3532,
+   "input": 39200,
+   "cached": 29054,
+   "output": 11,
+   "net_tokens": 10157,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "direct",
+   "trial": 1,
+   "session_peak_mib": 797.1,
+   "session_cpu_ms": 8640
+  },
+  {
+   "task": "read",
+   "wall_ms": 5145,
+   "cached": 64327,
+   "input": 94215,
+   "output": 142,
+   "net_tokens": 30030,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "nyxos",
+   "trial": 1,
+   "session_peak_mib": 796.0,
+   "session_cpu_ms": 7766
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 3845,
+   "cached": 30447,
+   "input": 40696,
+   "output": 13,
+   "net_tokens": 10262,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "nyxos",
+   "trial": 1,
+   "session_peak_mib": 796.0,
+   "session_cpu_ms": 7766
+  },
+  {
+   "task": "command",
+   "wall_ms": 6110,
+   "input": 91406,
+   "cached": 61549,
+   "output": 139,
+   "net_tokens": 29996,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "direct",
+   "trial": 1,
+   "session_peak_mib": 756.3,
+   "session_cpu_ms": 4031
+  },
+  {
+   "task": "command",
+   "wall_ms": 6039,
+   "cached": 64327,
+   "input": 94175,
+   "output": 97,
+   "net_tokens": 29945,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "nyxos",
+   "trial": 1,
+   "session_peak_mib": 804.1,
+   "session_cpu_ms": 4109
+  },
+  {
+   "task": "read",
+   "wall_ms": 5556,
+   "cached": 64327,
+   "input": 94198,
+   "output": 133,
+   "net_tokens": 30004,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "nyxos",
+   "trial": 2,
+   "session_peak_mib": 777.6,
+   "session_cpu_ms": 7297
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 4486,
+   "cached": 30443,
+   "input": 40684,
+   "output": 14,
+   "net_tokens": 10255,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "nyxos",
+   "trial": 2,
+   "session_peak_mib": 777.6,
+   "session_cpu_ms": 7297
+  },
+  {
+   "task": "read",
+   "wall_ms": 4709,
+   "input": 90691,
+   "cached": 61549,
+   "output": 150,
+   "net_tokens": 29292,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "direct",
+   "trial": 2,
+   "session_peak_mib": 784.8,
+   "session_cpu_ms": 8203
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 3715,
+   "input": 38936,
+   "cached": 29056,
+   "output": 11,
+   "net_tokens": 9891,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "direct",
+   "trial": 2,
+   "session_peak_mib": 784.8,
+   "session_cpu_ms": 8203
+  },
+  {
+   "task": "command",
+   "wall_ms": 5633,
+   "cached": 64327,
+   "input": 94192,
+   "output": 107,
+   "net_tokens": 29972,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "nyxos",
+   "trial": 2,
+   "session_peak_mib": 769.2,
+   "session_cpu_ms": 3984
+  },
+  {
+   "task": "command",
+   "wall_ms": 5970,
+   "input": 91385,
+   "cached": 61549,
+   "output": 113,
+   "net_tokens": 29949,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "direct",
+   "trial": 2,
+   "session_peak_mib": 665.8,
+   "session_cpu_ms": 4766
+  },
+  {
+   "task": "read",
+   "wall_ms": 4826,
+   "input": 91359,
+   "cached": 61549,
+   "output": 108,
+   "net_tokens": 29918,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "direct",
+   "trial": 3,
+   "session_peak_mib": 747.4,
+   "session_cpu_ms": 7640
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 3423,
+   "input": 39251,
+   "cached": 29054,
+   "output": 13,
+   "net_tokens": 10210,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "direct",
+   "trial": 3,
+   "session_peak_mib": 747.4,
+   "session_cpu_ms": 7640
+  },
+  {
+   "task": "read",
+   "wall_ms": 4848,
+   "cached": 64327,
+   "input": 94172,
+   "output": 107,
+   "net_tokens": 29952,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "nyxos",
+   "trial": 3,
+   "session_peak_mib": 800.4,
+   "session_cpu_ms": 8594
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 4977,
+   "cached": 30443,
+   "input": 40657,
+   "output": 13,
+   "net_tokens": 10227,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "nyxos",
+   "trial": 3,
+   "session_peak_mib": 800.4,
+   "session_cpu_ms": 8594
+  },
+  {
+   "task": "command",
+   "wall_ms": 6380,
+   "input": 91407,
+   "cached": 61549,
+   "output": 140,
+   "net_tokens": 29998,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "direct",
+   "trial": 3,
+   "session_peak_mib": 610.9,
+   "session_cpu_ms": 3781
+  },
+  {
+   "task": "command",
+   "wall_ms": 6257,
+   "cached": 64327,
+   "input": 94203,
+   "output": 114,
+   "net_tokens": 29990,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "nyxos",
+   "trial": 3,
+   "session_peak_mib": 679.7,
+   "session_cpu_ms": 4141
+  },
+  {
+   "task": "read",
+   "wall_ms": 4986,
+   "cached": 64327,
+   "input": 94186,
+   "output": 122,
+   "net_tokens": 29981,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "nyxos",
+   "trial": 4,
+   "session_peak_mib": 755.7,
+   "session_cpu_ms": 8828
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 3926,
+   "cached": 30443,
+   "input": 40668,
+   "output": 10,
+   "net_tokens": 10235,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "nyxos",
+   "trial": 4,
+   "session_peak_mib": 755.7,
+   "session_cpu_ms": 8828
+  },
+  {
+   "task": "read",
+   "wall_ms": 6088,
+   "input": 91360,
+   "cached": 61549,
+   "output": 114,
+   "net_tokens": 29925,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "direct",
+   "trial": 4,
+   "session_peak_mib": 788.5,
+   "session_cpu_ms": 8984
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 3950,
+   "input": 39253,
+   "cached": 29054,
+   "output": 14,
+   "net_tokens": 10213,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "direct",
+   "trial": 4,
+   "session_peak_mib": 788.5,
+   "session_cpu_ms": 8984
+  },
+  {
+   "task": "command",
+   "wall_ms": 6787,
+   "cached": 64327,
+   "input": 94210,
+   "output": 121,
+   "net_tokens": 30004,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "nyxos",
+   "trial": 4,
+   "session_peak_mib": 782.2,
+   "session_cpu_ms": 4078
+  },
+  {
+   "task": "command",
+   "wall_ms": 5914,
+   "input": 90664,
+   "cached": 61549,
+   "output": 111,
+   "net_tokens": 29226,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "direct",
+   "trial": 4,
+   "session_peak_mib": 789.5,
+   "session_cpu_ms": 4438
+  },
+  {
+   "task": "read",
+   "wall_ms": 6172,
+   "input": 91343,
+   "cached": 61549,
+   "output": 90,
+   "net_tokens": 29884,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "direct",
+   "trial": 5,
+   "session_peak_mib": 727.8,
+   "session_cpu_ms": 9765
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 3768,
+   "input": 39228,
+   "cached": 29058,
+   "output": 10,
+   "net_tokens": 10180,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "direct",
+   "trial": 5,
+   "session_peak_mib": 727.8,
+   "session_cpu_ms": 9765
+  },
+  {
+   "task": "read",
+   "wall_ms": 5008,
+   "cached": 64327,
+   "input": 94155,
+   "output": 94,
+   "net_tokens": 29922,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "nyxos",
+   "trial": 5,
+   "session_peak_mib": 777.8,
+   "session_cpu_ms": 9719
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 4368,
+   "cached": 30441,
+   "input": 40641,
+   "output": 12,
+   "net_tokens": 10212,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "nyxos",
+   "trial": 5,
+   "session_peak_mib": 777.8,
+   "session_cpu_ms": 9719
+  },
+  {
+   "task": "command",
+   "wall_ms": 6751,
+   "input": 91413,
+   "cached": 61549,
+   "output": 141,
+   "net_tokens": 30005,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "direct",
+   "trial": 5,
+   "session_peak_mib": 692.7,
+   "session_cpu_ms": 5500
+  },
+  {
+   "task": "command",
+   "wall_ms": 6223,
+   "cached": 64327,
+   "input": 94231,
+   "output": 146,
+   "net_tokens": 30050,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "nyxos",
+   "trial": 5,
+   "session_peak_mib": 696.2,
+   "session_cpu_ms": 4484
+  },
+  {
+   "task": "read",
+   "wall_ms": 5715,
+   "cached": 64327,
+   "input": 94182,
+   "output": 114,
+   "net_tokens": 29969,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "nyxos",
+   "trial": 6,
+   "session_peak_mib": 759.5,
+   "session_cpu_ms": 8953
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 3985,
+   "cached": 30445,
+   "input": 40667,
+   "output": 15,
+   "net_tokens": 10237,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "nyxos",
+   "trial": 6,
+   "session_peak_mib": 759.5,
+   "session_cpu_ms": 8953
+  },
+  {
+   "task": "read",
+   "wall_ms": 5272,
+   "input": 91346,
+   "cached": 61549,
+   "output": 132,
+   "net_tokens": 29929,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "direct",
+   "trial": 6,
+   "session_peak_mib": 786.7,
+   "session_cpu_ms": 7985
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 3556,
+   "input": 39273,
+   "cached": 29054,
+   "output": 12,
+   "net_tokens": 10231,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "direct",
+   "trial": 6,
+   "session_peak_mib": 786.7,
+   "session_cpu_ms": 7985
+  },
+  {
+   "task": "command",
+   "wall_ms": 7778,
+   "cached": 64327,
+   "input": 93601,
+   "output": 234,
+   "net_tokens": 29508,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "nyxos",
+   "trial": 6,
+   "session_peak_mib": 796.4,
+   "session_cpu_ms": 5156
+  },
+  {
+   "task": "command",
+   "wall_ms": 6961,
+   "input": 91442,
+   "cached": 61549,
+   "output": 175,
+   "net_tokens": 30068,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "direct",
+   "trial": 6,
+   "session_peak_mib": 771.3,
+   "session_cpu_ms": 4391
+  },
+  {
+   "task": "read",
+   "wall_ms": 5298,
+   "input": 91411,
+   "cached": 61549,
+   "output": 161,
+   "net_tokens": 30023,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "direct",
+   "trial": 7,
+   "session_peak_mib": 796.7,
+   "session_cpu_ms": 9078
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 3685,
+   "input": 39304,
+   "cached": 29054,
+   "output": 14,
+   "net_tokens": 10264,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "direct",
+   "trial": 7,
+   "session_peak_mib": 796.7,
+   "session_cpu_ms": 9078
+  },
+  {
+   "task": "read",
+   "wall_ms": 5240,
+   "cached": 64327,
+   "input": 94201,
+   "output": 136,
+   "net_tokens": 30010,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "nyxos",
+   "trial": 7,
+   "session_peak_mib": 784.7,
+   "session_cpu_ms": 8203
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 3775,
+   "cached": 30443,
+   "input": 40689,
+   "output": 16,
+   "net_tokens": 10262,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "nyxos",
+   "trial": 7,
+   "session_peak_mib": 784.7,
+   "session_cpu_ms": 8203
+  },
+  {
+   "task": "command",
+   "wall_ms": 9160,
+   "input": 165539,
+   "cached": 114837,
+   "output": 238,
+   "net_tokens": 50940,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "direct",
+   "trial": 7,
+   "session_peak_mib": 788.3,
+   "session_cpu_ms": 4422
+  },
+  {
+   "task": "command",
+   "wall_ms": 6006,
+   "cached": 64327,
+   "input": 94197,
+   "output": 116,
+   "net_tokens": 29986,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "nyxos",
+   "trial": 7,
+   "session_peak_mib": 782.9,
+   "session_cpu_ms": 4359
+  },
+  {
+   "task": "read",
+   "wall_ms": 6318,
+   "cached": 64327,
+   "input": 94195,
+   "output": 135,
+   "net_tokens": 30003,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "nyxos",
+   "trial": 8,
+   "session_peak_mib": 685.1,
+   "session_cpu_ms": 8094
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 3542,
+   "cached": 30443,
+   "input": 40681,
+   "output": 14,
+   "net_tokens": 10252,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "nyxos",
+   "trial": 8,
+   "session_peak_mib": 685.1,
+   "session_cpu_ms": 8094
+  },
+  {
+   "task": "read",
+   "wall_ms": 5149,
+   "input": 91365,
+   "cached": 61549,
+   "output": 114,
+   "net_tokens": 29930,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "direct",
+   "trial": 8,
+   "session_peak_mib": 796.6,
+   "session_cpu_ms": 8376
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 3711,
+   "input": 39257,
+   "cached": 29054,
+   "output": 13,
+   "net_tokens": 10216,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "direct",
+   "trial": 8,
+   "session_peak_mib": 796.6,
+   "session_cpu_ms": 8376
+  },
+  {
+   "task": "command",
+   "wall_ms": 6057,
+   "cached": 64327,
+   "input": 94189,
+   "output": 104,
+   "net_tokens": 29966,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "nyxos",
+   "trial": 8,
+   "session_peak_mib": 692.1,
+   "session_cpu_ms": 4766
+  },
+  {
+   "task": "command",
+   "wall_ms": 5698,
+   "input": 91389,
+   "cached": 61549,
+   "output": 114,
+   "net_tokens": 29954,
+   "correct": true,
+   "model": "claude-sonnet-5",
+   "arm": "direct",
+   "trial": 8,
+   "session_peak_mib": 765.8,
+   "session_cpu_ms": 3953
+  }
+ ]
+}

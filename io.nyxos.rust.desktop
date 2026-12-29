@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=NyxOS Rust
+Comment=Native 3D workspace for Codex and Claude
+Comment[vi]=Văn phòng 3D và điều phối tác vụ Codex và Claude
+Exec=nyxos-rust
+TryExec=nyxos-rust
+Icon=io.nyxos.rust
+Terminal=false
+Categories=Development;
+Keywords=NyxOS;Rust;Codex;Claude;agent;dashboard;
+StartupWMClass=io.nyxos.rust

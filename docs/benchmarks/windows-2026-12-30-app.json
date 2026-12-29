@@ -1,0 +1,33 @@
+{
+ "mode": "app",
+ "date": "2026-12-30",
+ "host": {
+  "os": "Windows 10.0.26300",
+  "arch": "AMD64",
+  "logical_cpus": 20,
+  "ram_gib": 16
+ },
+ "start_render_exit_ms": {
+  "median": 443.5,
+  "min": 403,
+  "max": 866,
+  "rows": [
+   866,
+   458,
+   474,
+   475,
+   454,
+   433,
+   422,
+   426,
+   403,
+   432
+  ]
+ },
+ "idle_first_run_screen": {
+  "cpu_percent_of_one_core": 0.0,
+  "rss_mib": 64.4,
+  "seconds": 20.0
+ },
+ "executable_bytes": 13041152
+}

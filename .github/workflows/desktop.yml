@@ -1,0 +1,90 @@
+name: Desktop packages
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64
+            runner: windows-2022
+            package: NyxOS-windows-x64.zip
+          - name: macOS universal
+            runner: macos-15
+            package: NyxOS-macos-universal.zip
+          - name: Linux x64
+            runner: ubuntu-24.04
+            package: NyxOS-linux-x64.tar.gz
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      RUSTUP_TOOLCHAIN: stable
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Prepare stable Rust
+        run: rustup toolchain install stable --profile minimal --no-self-update
+
+      - name: Prepare both macOS architectures
+        if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - name: Exercise simulated agents on the native OS
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: "false"
+        run: cargo test --locked --features packaged --lib --test workflow --test storage
+
+      - name: Build archive and verify fresh profile and restart
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            python scripts/package.py
+          else
+            python3 scripts/package.py
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: target/dist/${{ matrix.package }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Draft release with checksums
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+          skip-decompress: true
+
+      - name: Create draft release
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          sha256sum NyxOS-* > SHA256SUMS
+          gh release create "$TAG" NyxOS-* SHA256SUMS --draft --verify-tag --generate-notes

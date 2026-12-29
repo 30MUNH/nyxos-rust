@@ -1,0 +1,63 @@
+name: NyxOS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nyxos-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux and WebGL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_TERM_COLOR: always
+      RUSTUP_TOOLCHAIN: stable
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Prepare stable Rust
+        run: rustup toolchain install stable --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown --no-self-update
+
+      - name: Check formatting
+        run: cargo fmt --check
+
+      - name: Lint all targets
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Test with simulated providers
+        run: cargo test --locked --all-targets
+
+      - name: Check WebGL renderer
+        run: cargo check --locked --lib --target wasm32-unknown-unknown
+
+  windows:
+    name: Windows
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      CARGO_TERM_COLOR: always
+      RUSTUP_TOOLCHAIN: stable
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Prepare stable Rust
+        run: rustup toolchain install stable --profile minimal --component clippy --no-self-update
+
+      - name: Lint Windows code paths
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Test with simulated providers
+        run: cargo test --locked --all-targets

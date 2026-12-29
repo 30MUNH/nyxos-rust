@@ -1,0 +1,848 @@
+{
+ "mode": "codex",
+ "date": "2026-12-30",
+ "host": {
+  "os": "Windows 10.0.26300",
+  "arch": "AMD64",
+  "logical_cpus": 20,
+  "ram_gib": 16
+ },
+ "cli": "codex-cli 0.171.0",
+ "model": "gpt-6.1-sol",
+ "effort": "low",
+ "summary": {
+  "read": {
+   "direct": {
+    "correct": "8/8",
+    "wall_ms": {
+     "median": 10704.0,
+     "min": 9876,
+     "max": 12883
+    },
+    "net_tokens": {
+     "median": 13513.0,
+     "min": 6440,
+     "max": 28251
+    },
+    "session_peak_mib": {
+     "median": 586.5,
+     "min": 552.7,
+     "max": 610.7
+    },
+    "session_cpu_ms": {
+     "median": 9625.0,
+     "min": 8359,
+     "max": 10281
+    }
+   },
+   "nyxos": {
+    "correct": "8/8",
+    "wall_ms": {
+     "median": 10290.5,
+     "min": 9122,
+     "max": 11613
+    },
+    "net_tokens": {
+     "median": 7174.0,
+     "min": 7157,
+     "max": 13319
+    },
+    "session_peak_mib": {
+     "median": 611.3,
+     "min": 607.6,
+     "max": 617.8
+    },
+    "session_cpu_ms": {
+     "median": 7109.0,
+     "min": 6031,
+     "max": 8250
+    }
+   },
+   "paired_wall_diff_ms": {
+    "median": -449.5,
+    "min": -3241,
+    "max": 809
+   }
+  },
+  "follow-up": {
+   "direct": {
+    "correct": "8/8",
+    "wall_ms": {
+     "median": 4814.5,
+     "min": 4156,
+     "max": 5927
+    },
+    "net_tokens": {
+     "median": 48.0,
+     "min": 48,
+     "max": 10929
+    },
+    "session_peak_mib": {
+     "median": 586.5,
+     "min": 552.7,
+     "max": 610.7
+    },
+    "session_cpu_ms": {
+     "median": 9625.0,
+     "min": 8359,
+     "max": 10281
+    }
+   },
+   "nyxos": {
+    "correct": "8/8",
+    "wall_ms": {
+     "median": 2874.0,
+     "min": 2262,
+     "max": 4826
+    },
+    "net_tokens": {
+     "median": 10927.0,
+     "min": 10923,
+     "max": 10931
+    },
+    "session_peak_mib": {
+     "median": 611.3,
+     "min": 607.6,
+     "max": 617.8
+    },
+    "session_cpu_ms": {
+     "median": 7109.0,
+     "min": 6031,
+     "max": 8250
+    }
+   },
+   "paired_wall_diff_ms": {
+    "median": -1862.0,
+    "min": -2520,
+    "max": 428
+   }
+  },
+  "command": {
+   "direct": {
+    "correct": "8/8",
+    "wall_ms": {
+     "median": 9638.5,
+     "min": 8584,
+     "max": 12379
+    },
+    "net_tokens": {
+     "median": 10036.5,
+     "min": 6453,
+     "max": 28280
+    },
+    "session_peak_mib": {
+     "median": 579.4,
+     "min": 551.9,
+     "max": 609.5
+    },
+    "session_cpu_ms": {
+     "median": 5406.5,
+     "min": 4797,
+     "max": 6734
+    }
+   },
+   "nyxos": {
+    "correct": "8/8",
+    "wall_ms": {
+     "median": 9579.5,
+     "min": 8229,
+     "max": 11100
+    },
+    "net_tokens": {
+     "median": 7214.0,
+     "min": 7184,
+     "max": 21922
+    },
+    "session_peak_mib": {
+     "median": 596.7,
+     "min": 582.1,
+     "max": 619.4
+    },
+    "session_cpu_ms": {
+     "median": 5469.0,
+     "min": 4844,
+     "max": 6203
+    }
+   },
+   "paired_wall_diff_ms": {
+    "median": -325.5,
+    "min": -3309,
+    "max": 1452
+   }
+  }
+ },
+ "rows": [
+  {
+   "task": "read",
+   "wall_ms": 10354,
+   "input": 56317,
+   "cached": 28119,
+   "output": 53,
+   "net_tokens": 28251,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "direct",
+   "trial": 1,
+   "session_peak_mib": 586.2,
+   "session_cpu_ms": 9922
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 4398,
+   "input": 28227,
+   "cached": 28192,
+   "output": 13,
+   "net_tokens": 48,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "direct",
+   "trial": 1,
+   "session_peak_mib": 586.2,
+   "session_cpu_ms": 9922
+  },
+  {
+   "task": "read",
+   "wall_ms": 11007,
+   "cached": 30337,
+   "input": 43602,
+   "output": 54,
+   "net_tokens": 13319,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "nyxos",
+   "trial": 1,
+   "session_peak_mib": 610.2,
+   "session_cpu_ms": 6859
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 4826,
+   "cached": 21835,
+   "input": 32750,
+   "output": 14,
+   "net_tokens": 10929,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "nyxos",
+   "trial": 1,
+   "session_peak_mib": 610.2,
+   "session_cpu_ms": 6859
+  },
+  {
+   "task": "command",
+   "wall_ms": 12379,
+   "input": 56352,
+   "cached": 42838,
+   "output": 90,
+   "net_tokens": 13604,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "direct",
+   "trial": 1,
+   "session_peak_mib": 609.5,
+   "session_cpu_ms": 5422
+  },
+  {
+   "task": "command",
+   "wall_ms": 9070,
+   "cached": 21776,
+   "input": 43637,
+   "output": 59,
+   "net_tokens": 21920,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "nyxos",
+   "trial": 1,
+   "session_peak_mib": 610.6,
+   "session_cpu_ms": 5672
+  },
+  {
+   "task": "read",
+   "wall_ms": 11613,
+   "cached": 36473,
+   "input": 43614,
+   "output": 49,
+   "net_tokens": 7190,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "nyxos",
+   "trial": 2,
+   "session_peak_mib": 610.0,
+   "session_cpu_ms": 7531
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 2958,
+   "cached": 21855,
+   "input": 32771,
+   "output": 15,
+   "net_tokens": 10931,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "nyxos",
+   "trial": 2,
+   "session_peak_mib": 610.0,
+   "session_cpu_ms": 7531
+  },
+  {
+   "task": "read",
+   "wall_ms": 10804,
+   "input": 42118,
+   "cached": 21020,
+   "output": 52,
+   "net_tokens": 21150,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "direct",
+   "trial": 2,
+   "session_peak_mib": 563.1,
+   "session_cpu_ms": 10281
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 5315,
+   "input": 32005,
+   "cached": 21092,
+   "output": 12,
+   "net_tokens": 10925,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "direct",
+   "trial": 2,
+   "session_peak_mib": 563.1,
+   "session_cpu_ms": 10281
+  },
+  {
+   "task": "command",
+   "wall_ms": 9046,
+   "cached": 36488,
+   "input": 43630,
+   "output": 68,
+   "net_tokens": 7210,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "nyxos",
+   "trial": 2,
+   "session_peak_mib": 595.6,
+   "session_cpu_ms": 5875
+  },
+  {
+   "task": "command",
+   "wall_ms": 9228,
+   "input": 42125,
+   "cached": 28443,
+   "output": 61,
+   "net_tokens": 13743,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "direct",
+   "trial": 2,
+   "session_peak_mib": 581.5,
+   "session_cpu_ms": 5984
+  },
+  {
+   "task": "read",
+   "wall_ms": 11531,
+   "input": 42148,
+   "cached": 29596,
+   "output": 48,
+   "net_tokens": 12600,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "direct",
+   "trial": 3,
+   "session_peak_mib": 578.7,
+   "session_cpu_ms": 10093
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 5927,
+   "input": 32037,
+   "cached": 21122,
+   "output": 14,
+   "net_tokens": 10929,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "direct",
+   "trial": 3,
+   "session_peak_mib": 578.7,
+   "session_cpu_ms": 10093
+  },
+  {
+   "task": "read",
+   "wall_ms": 10822,
+   "cached": 36481,
+   "input": 43601,
+   "output": 53,
+   "net_tokens": 7173,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "nyxos",
+   "trial": 3,
+   "session_peak_mib": 617.8,
+   "session_cpu_ms": 8250
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 4177,
+   "cached": 21834,
+   "input": 32748,
+   "output": 13,
+   "net_tokens": 10927,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "nyxos",
+   "trial": 3,
+   "session_peak_mib": 617.8,
+   "session_cpu_ms": 8250
+  },
+  {
+   "task": "command",
+   "wall_ms": 10407,
+   "input": 56324,
+   "cached": 42838,
+   "output": 62,
+   "net_tokens": 13548,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "direct",
+   "trial": 3,
+   "session_peak_mib": 577.8,
+   "session_cpu_ms": 6734
+  },
+  {
+   "task": "command",
+   "wall_ms": 9826,
+   "cached": 21768,
+   "input": 43626,
+   "output": 64,
+   "net_tokens": 21922,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "nyxos",
+   "trial": 3,
+   "session_peak_mib": 619.4,
+   "session_cpu_ms": 6203
+  },
+  {
+   "task": "read",
+   "wall_ms": 10414,
+   "cached": 36465,
+   "input": 43569,
+   "output": 53,
+   "net_tokens": 7157,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "nyxos",
+   "trial": 4,
+   "session_peak_mib": 612.4,
+   "session_cpu_ms": 7422
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 2680,
+   "cached": 21818,
+   "input": 32732,
+   "output": 13,
+   "net_tokens": 10927,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "nyxos",
+   "trial": 4,
+   "session_peak_mib": 612.4,
+   "session_cpu_ms": 7422
+  },
+  {
+   "task": "read",
+   "wall_ms": 10604,
+   "input": 42135,
+   "cached": 35748,
+   "output": 53,
+   "net_tokens": 6440,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "direct",
+   "trial": 4,
+   "session_peak_mib": 586.7,
+   "session_cpu_ms": 10281
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 4654,
+   "input": 21136,
+   "cached": 21101,
+   "output": 13,
+   "net_tokens": 48,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "direct",
+   "trial": 4,
+   "session_peak_mib": 586.7,
+   "session_cpu_ms": 10281
+  },
+  {
+   "task": "command",
+   "wall_ms": 10302,
+   "cached": 36480,
+   "input": 43605,
+   "output": 59,
+   "net_tokens": 7184,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "nyxos",
+   "trial": 4,
+   "session_peak_mib": 597.7,
+   "session_cpu_ms": 6031
+  },
+  {
+   "task": "command",
+   "wall_ms": 11370,
+   "input": 56342,
+   "cached": 28126,
+   "output": 64,
+   "net_tokens": 28280,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "direct",
+   "trial": 4,
+   "session_peak_mib": 580.5,
+   "session_cpu_ms": 5891
+  },
+  {
+   "task": "read",
+   "wall_ms": 9876,
+   "input": 56285,
+   "cached": 42823,
+   "output": 53,
+   "net_tokens": 13515,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "direct",
+   "trial": 5,
+   "session_peak_mib": 594.0,
+   "session_cpu_ms": 9328
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 4937,
+   "input": 28211,
+   "cached": 28176,
+   "output": 13,
+   "net_tokens": 48,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "direct",
+   "trial": 5,
+   "session_peak_mib": 594.0,
+   "session_cpu_ms": 9328
+  },
+  {
+   "task": "read",
+   "wall_ms": 10167,
+   "cached": 36481,
+   "input": 43602,
+   "output": 54,
+   "net_tokens": 7175,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "nyxos",
+   "trial": 5,
+   "session_peak_mib": 607.6,
+   "session_cpu_ms": 7359
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 3450,
+   "cached": 21835,
+   "input": 32750,
+   "output": 14,
+   "net_tokens": 10929,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "nyxos",
+   "trial": 5,
+   "session_peak_mib": 607.6,
+   "session_cpu_ms": 7359
+  },
+  {
+   "task": "command",
+   "wall_ms": 9629,
+   "input": 42128,
+   "cached": 35739,
+   "output": 64,
+   "net_tokens": 6453,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "direct",
+   "trial": 5,
+   "session_peak_mib": 578.3,
+   "session_cpu_ms": 5391
+  },
+  {
+   "task": "command",
+   "wall_ms": 9333,
+   "cached": 29184,
+   "input": 43613,
+   "output": 67,
+   "net_tokens": 14496,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "nyxos",
+   "trial": 5,
+   "session_peak_mib": 582.1,
+   "session_cpu_ms": 4844
+  },
+  {
+   "task": "read",
+   "wall_ms": 9122,
+   "cached": 36481,
+   "input": 43599,
+   "output": 51,
+   "net_tokens": 7169,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "nyxos",
+   "trial": 6,
+   "session_peak_mib": 609.8,
+   "session_cpu_ms": 6188
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 2790,
+   "cached": 21832,
+   "input": 32744,
+   "output": 11,
+   "net_tokens": 10923,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "nyxos",
+   "trial": 6,
+   "session_peak_mib": 609.8,
+   "session_cpu_ms": 6188
+  },
+  {
+   "task": "read",
+   "wall_ms": 10131,
+   "input": 56269,
+   "cached": 42815,
+   "output": 53,
+   "net_tokens": 13507,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "direct",
+   "trial": 6,
+   "session_peak_mib": 610.7,
+   "session_cpu_ms": 8860
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 4156,
+   "input": 28203,
+   "cached": 28168,
+   "output": 13,
+   "net_tokens": 48,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "direct",
+   "trial": 6,
+   "session_peak_mib": 610.7,
+   "session_cpu_ms": 8860
+  },
+  {
+   "task": "command",
+   "wall_ms": 8229,
+   "cached": 36488,
+   "input": 43628,
+   "output": 66,
+   "net_tokens": 7206,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "nyxos",
+   "trial": 6,
+   "session_peak_mib": 595.6,
+   "session_cpu_ms": 5062
+  },
+  {
+   "task": "command",
+   "wall_ms": 8584,
+   "input": 42159,
+   "cached": 35755,
+   "output": 63,
+   "net_tokens": 6467,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "direct",
+   "trial": 6,
+   "session_peak_mib": 551.9,
+   "session_cpu_ms": 5000
+  },
+  {
+   "task": "read",
+   "wall_ms": 12883,
+   "input": 56283,
+   "cached": 42823,
+   "output": 51,
+   "net_tokens": 13511,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "direct",
+   "trial": 7,
+   "session_peak_mib": 552.7,
+   "session_cpu_ms": 8359
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 5117,
+   "input": 32003,
+   "cached": 28174,
+   "output": 11,
+   "net_tokens": 3840,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "direct",
+   "trial": 7,
+   "session_peak_mib": 552.7,
+   "session_cpu_ms": 8359
+  },
+  {
+   "task": "read",
+   "wall_ms": 9642,
+   "cached": 36489,
+   "input": 43617,
+   "output": 53,
+   "net_tokens": 7181,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "nyxos",
+   "trial": 7,
+   "session_peak_mib": 615.0,
+   "session_cpu_ms": 6203
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 2597,
+   "cached": 21842,
+   "input": 32756,
+   "output": 13,
+   "net_tokens": 10927,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "nyxos",
+   "trial": 7,
+   "session_peak_mib": 615.0,
+   "session_cpu_ms": 6203
+  },
+  {
+   "task": "command",
+   "wall_ms": 9648,
+   "input": 42188,
+   "cached": 35755,
+   "output": 92,
+   "net_tokens": 6525,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "direct",
+   "trial": 7,
+   "session_peak_mib": 606.4,
+   "session_cpu_ms": 4891
+  },
+  {
+   "task": "command",
+   "wall_ms": 11100,
+   "cached": 36496,
+   "input": 43646,
+   "output": 68,
+   "net_tokens": 7218,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "nyxos",
+   "trial": 7,
+   "session_peak_mib": 589.4,
+   "session_cpu_ms": 5266
+  },
+  {
+   "task": "read",
+   "wall_ms": 9610,
+   "cached": 36473,
+   "input": 43585,
+   "output": 53,
+   "net_tokens": 7165,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "nyxos",
+   "trial": 8,
+   "session_peak_mib": 616.0,
+   "session_cpu_ms": 6031
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 2262,
+   "cached": 21826,
+   "input": 32740,
+   "output": 13,
+   "net_tokens": 10927,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "nyxos",
+   "trial": 8,
+   "session_peak_mib": 616.0,
+   "session_cpu_ms": 6031
+  },
+  {
+   "task": "read",
+   "wall_ms": 10812,
+   "input": 56285,
+   "cached": 36679,
+   "output": 53,
+   "net_tokens": 19659,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "direct",
+   "trial": 8,
+   "session_peak_mib": 592.5,
+   "session_cpu_ms": 8844
+  },
+  {
+   "task": "follow-up",
+   "wall_ms": 4692,
+   "input": 28211,
+   "cached": 28176,
+   "output": 13,
+   "net_tokens": 48,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "direct",
+   "trial": 8,
+   "session_peak_mib": 592.5,
+   "session_cpu_ms": 8844
+  },
+  {
+   "task": "command",
+   "wall_ms": 9951,
+   "cached": 36488,
+   "input": 43626,
+   "output": 64,
+   "net_tokens": 7202,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "nyxos",
+   "trial": 8,
+   "session_peak_mib": 609.7,
+   "session_cpu_ms": 4922
+  },
+  {
+   "task": "command",
+   "wall_ms": 9226,
+   "input": 42176,
+   "cached": 35763,
+   "output": 64,
+   "net_tokens": 6477,
+   "correct": true,
+   "model": "gpt-6.1-sol",
+   "arm": "direct",
+   "trial": 8,
+   "session_peak_mib": 552.5,
+   "session_cpu_ms": 4797
+  }
+ ]
+}

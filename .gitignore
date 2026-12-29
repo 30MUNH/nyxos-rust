@@ -1,0 +1,29 @@
+# Build tools and local desktop shortcut
+/.tools/
+/target/
+/NyxOS
+# Session history, profile exports and credentials
+/data/
+/private-agents/
+/sessions/
+/settings.json
+/workspace.json
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.jsonl
+*.sqlite*
+*.log
+*.dump
+*.bak
+*.tar*
+*.zip
+core
+core.*
+# Local diagnostics and screenshots
+/PERFORMANCE.md
+/ORCA_COMPARISON.md
+/comparison.json
+/*preview.png

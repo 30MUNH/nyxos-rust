@@ -1,0 +1,62 @@
+[package]
+name = "nyxos-rust"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Native desktop workspace for Codex CLI, Claude Code and custom agents with a 3D office, chat and Git worktrees."
+default-run = "nyxos-rust"
+publish = false
+
+[features]
+packaged = []
+
+[lib]
+crate-type = ["cdylib","rlib"]
+
+[dependencies]
+bytemuck = { version = "1", features = ["derive"] }
+chrono = { version = "0.4", features = ["serde"] }
+eframe = { version = "0.31.1", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }
+egui_extras = { version = "0.31.1", features = ["image"] }
+glam = "0.30"
+image = { version = "0.25", default-features = false, features = ["png","jpeg","webp"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4"
+web-sys = { version="0.3", features=["HtmlCanvasElement","Window","Document"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+anyhow = "1"
+sha2 = "0.10"
+regex = "1"
+libc = "0.2"
+tempfile = "3"
+pulldown-cmark = "0.13"
+base64 = "0.22"
+url = "2.5"
+getrandom = { version = "0.4", features = ["std"] }
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+sysinfo = { version = "0.37", default-features = false, features = ["system"] }
+
+[target.'cfg(windows)'.dependencies]
+command-group = "5"
+dunce = "1"
+portable-pty = { version = "0.9", default-features = false }
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32_System_Threading"] }
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+opt-level = 2
+strip = "symbols"
+
+[[test]]
+name = "workflow"
+harness = false

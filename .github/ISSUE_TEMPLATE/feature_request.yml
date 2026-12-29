@@ -1,0 +1,22 @@
+name: "Đề xuất tính năng / Feature request"
+description: "Chia sẻ nhu cầu hoặc đề xuất. Suggest a change to your workflow."
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: "Bạn muốn làm gì? / What are you trying to do?"
+      description: "Mô tả thao tác đang gặp khó khăn. Describe what's difficult today."
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: "Thay đổi mong muốn / Proposed behavior"
+      description: "Dùng một ví dụ với dữ liệu mẫu. Give an example using fictional data."
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: "Cách đánh giá / How would you measure improvement?"
+      description: "Ví dụ số thao tác, thời gian, token hoặc RAM. For example, steps, latency, tokens or memory."
