@@ -232,7 +232,7 @@ impl Desktop {
                     ui,
                     close_rect,
                     ui.id().with("close"),
-                    "Đóng thông tin agent",
+                    t!("Close agent details", "Đóng thông tin agent"),
                 );
                 close = button.clicked();
                 Icon::Close.paint(
@@ -247,7 +247,7 @@ impl Desktop {
                     title.min.x += 20.;
                 }
                 title.max.x -= 28.;
-                let label = job.map_or("Rảnh", Activity::label);
+                let label = job.map_or(t!("Idle", "Rảnh"), Activity::label);
                 let heading = format!("{}  ·  {label}", key.name);
                 icons::text_line(
                     ui,
@@ -292,14 +292,20 @@ impl Desktop {
                         .map_or(t.elapsed / 1000, |a| a.elapsed as u64);
                     let mut usage = format!("{:02}:{:02}", secs / 60, secs % 60);
                     if let Some(u) = t.usage {
-                        usage.push_str(&format!("  ·  {} token ròng", u.net()))
+                        usage.push_str(&tf!("  ·  {} net tokens", "  ·  {} token ròng", u.net()))
                     }
                     if let Some(id) = key.session {
                         usage.push_str(&format!("  ·  #{id}"));
                     }
                     icons::text_line(ui, row(110.), &usage, small, MUTED);
                 } else if session.is_some() {
-                    icons::text_line(ui, row(59.), "Phiên mới", small, SECONDARY);
+                    icons::text_line(
+                        ui,
+                        row(59.),
+                        t!("New session", "Phiên mới"),
+                        small,
+                        SECONDARY,
+                    );
                 }
                 let actions = Rect::from_min_size(
                     rect.left_bottom() + vec2(10., -38.),
@@ -310,22 +316,27 @@ impl Desktop {
                         ui.spacing_mut().item_spacing.x = 5.;
                         ui.spacing_mut().button_padding.x = 8.;
                         if session.is_some() {
-                            chat = ui.add(primary("Mở chat")).clicked();
-                            trace = ui.button("Nhật ký").clicked();
+                            chat = ui.add(primary(t!("Open chat", "Mở chat"))).clicked();
+                            trace = ui.button(t!("Log", "Nhật ký")).clicked();
                             if job.is_some_and(|a| a.status == Status::Waiting) {
                                 approve = ui
-                                    .button(RichText::new("Duyệt").color(GOLD))
-                                    .on_hover_text("Xem yêu cầu duyệt")
+                                    .button(RichText::new(t!("Review", "Duyệt")).color(GOLD))
+                                    .on_hover_text(t!("View approval request", "Xem yêu cầu duyệt"))
                                     .clicked();
                             }
                             if live {
                                 stop = ui
-                                    .button(RichText::new("Dừng").color(RED))
-                                    .on_hover_text("Dừng lượt đang chạy")
+                                    .button(RichText::new(t!("Stop", "Dừng")).color(RED))
+                                    .on_hover_text(t!(
+                                        "Stop the running turn",
+                                        "Dừng lượt đang chạy"
+                                    ))
                                     .clicked();
                             }
                         } else {
-                            chat = ui.add(primary("Giao việc mới")).clicked();
+                            chat = ui
+                                .add(primary(t!("Assign new work", "Giao việc mới")))
+                                .clicked();
                         }
                     });
                 });

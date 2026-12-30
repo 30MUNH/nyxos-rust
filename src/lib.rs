@@ -1,3 +1,6 @@
+#[macro_use]
+pub mod lang;
+
 #[cfg(not(target_arch = "wasm32"))]
 mod access;
 #[cfg(not(target_arch = "wasm32"))]

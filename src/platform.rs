@@ -64,10 +64,16 @@ pub fn open_file(path: &Path, lock: bool) -> io::Result<File> {
     let metadata = file.metadata()?;
     #[cfg(windows)]
     if metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-        return Err(io::Error::other("Không mở liên kết chuyển hướng"));
+        return Err(io::Error::other(t!(
+            "Redirecting links are not opened",
+            "Không mở liên kết chuyển hướng"
+        )));
     }
     if !metadata.is_file() {
-        return Err(io::Error::other("Cần chọn tệp thông thường"));
+        return Err(io::Error::other(t!(
+            "Choose a regular file",
+            "Cần chọn tệp thông thường"
+        )));
     }
     Ok(file)
 }

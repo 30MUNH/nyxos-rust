@@ -6,7 +6,7 @@ You can write in English or Vietnamese. Open an [issue](https://github.com/30MUN
 
 You need Git, a system linker and stable Rust with rustfmt and Clippy. The desktop app needs OpenGL 3.3. [Setup guide](../SETUP.md)
 
-To try the first-run flow, point `NYX_DATA_DIR` at a separate empty folder. Choose **Tự thiết lập** (Set up manually) to work with sample data. Use a test account and folder when you need to send real requests.
+To try the first-run flow, point `NYX_DATA_DIR` at a separate empty folder. Choose **Set up manually** to work with sample data. Use a test account and folder when you need to send real requests.
 
 | Component | Location |
 | --- | --- |

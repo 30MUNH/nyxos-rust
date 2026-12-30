@@ -3,7 +3,7 @@ use nyxos_rust::{
     engine::Engine,
     metrics,
     model::{Status, roster},
-    protocol,
+    protocol, t,
 };
 use std::{
     thread,
@@ -32,7 +32,7 @@ pub fn run() -> Result<()> {
             }
             ensure!(
                 before.elapsed() < Duration::from_secs(90),
-                "Lượt quá 90 giây"
+                t!("The turn took over 90 seconds", "Lượt quá 90 giây")
             );
             thread::sleep(Duration::from_millis(3));
         }
@@ -42,7 +42,10 @@ pub fn run() -> Result<()> {
         row["correct"] = serde_json::json!(t.answer().trim() == word);
         println!("{row}");
         ensure!(t.status == Status::Done, "{}", t.answer());
-        ensure!(t.answer().trim() == word, "Kết quả sai mẫu.");
+        ensure!(
+            t.answer().trim() == word,
+            t!("The result did not match.", "Kết quả sai mẫu.")
+        );
     }
     Ok(())
 }

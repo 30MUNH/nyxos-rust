@@ -277,7 +277,7 @@ fn access_errors_hold_queue_across_restart_and_keep_diagnostics_private() -> Res
         assert_eq!(turn.access_issue(), Some(issue));
         assert!(turn.answer().contains(issue.label()));
         if issue == AccessIssue::Forbidden {
-            assert!(turn.answer().contains("quyền"));
+            assert!(turn.answer().contains("can use this model"));
         }
         assert!(!serde_json::to_string(session)?.contains("private-diagnostic"));
         engine.resolve_limit(id, false)?;

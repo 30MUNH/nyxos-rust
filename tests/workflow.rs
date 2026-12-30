@@ -658,8 +658,8 @@ fn main() {
     let exe = std::env::current_exe().unwrap();
     let meter = nyxos_rust::meter::query(Provider::Codex, &exe).unwrap();
     assert_eq!(meter.windows.len(), 2);
-    assert_eq!(meter.peak(meter.at).unwrap().name, "7 ngày");
-    assert_eq!(meter.credits[0], "Còn 8.4 credit");
+    assert_eq!(meter.peak(meter.at).unwrap().name, "7 days");
+    assert_eq!(meter.credits[0], "8.4 credit left");
     assert_eq!(protocol::models(&exe, root.path()).unwrap(), vec!["x"]);
     let open = || Engine::open(data.clone(), exe.clone()).unwrap();
     let mut e = open();
@@ -768,7 +768,7 @@ fn main() {
     assert_eq!(e.sessions.len(), 3);
     assert_eq!(e.agents.logs.len(), 1);
     let answer = e.sessions[1].turns.last().unwrap().answer();
-    assert!(answer.contains("tự xử lý tại phiên chính"));
+    assert!(answer.contains("handled in the main session"));
     assert_eq!(
         serde_json::from_str::<Value>(answer).unwrap()["success"],
         false
@@ -782,7 +782,7 @@ fn main() {
         assert_eq!(log.entries.len(), 1);
         assert_eq!(
             log.entries[0].text,
-            format!("$ test\nworker {} [đã ẩn]", log.remote)
+            format!("$ test\nworker {} [redacted]", log.remote)
         );
     }
     e.decide(0, true).unwrap();

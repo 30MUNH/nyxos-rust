@@ -9,15 +9,24 @@ impl Runtime {
         text: &str,
         images: &[PathBuf],
     ) -> Result<Status> {
-        let c = job.connector.as_ref().context("Adapter đang tắt")?;
+        let c = job
+            .connector
+            .as_ref()
+            .context(t!("The adapter is turned off", "Adapter đang tắt"))?;
         ensure!(
             c.enabled && c.executable.is_absolute() && Provider::Plugin(c.id) == job.role.engine,
-            "Sai kết nối AI"
+            t!("The AI connection is wrong", "Sai kết nối AI")
         );
-        ensure!(job.role.read_only || c.writes, "Adapter chỉ đọc");
+        ensure!(
+            job.role.read_only || c.writes,
+            t!("The adapter is read-only", "Adapter chỉ đọc")
+        );
         ensure!(
             job.fork.is_none() && job.snapshot.is_none(),
-            "Adapter chưa hỗ trợ nhập lịch sử"
+            t!(
+                "This adapter does not support importing history",
+                "Adapter chưa hỗ trợ nhập lịch sử"
+            )
         );
         let mut child = Process::new(&c.executable, &[], &job.cwd)?;
         self.emit(Event::Process(child.pid()));
@@ -33,7 +42,10 @@ impl Runtime {
         loop {
             ensure!(
                 ready || self.start.elapsed() < Duration::from_secs(90),
-                "Quá thời gian xác nhận kết nối"
+                t!(
+                    "Confirming the connection took too long",
+                    "Quá thời gian xác nhận kết nối"
+                )
             );
             if self.cancelled(&mut child)? {
                 return Ok(Status::Stopped);
@@ -41,9 +53,22 @@ impl Runtime {
             let Some(row) = child.read(50)? else { continue };
             events += 1;
             size += row["text"].as_str().map_or(0, str::len);
-            ensure!(size <= 8 * 1024 * 1024, "Adapter trả quá 8 MiB");
-            ensure!(events <= 50000, "Adapter gửi quá nhiều sự kiện");
-            let value = || row["text"].as_str().context("Thiếu text");
+            ensure!(
+                size <= 8 * 1024 * 1024,
+                t!("The adapter returned over 8 MiB", "Adapter trả quá 8 MiB")
+            );
+            ensure!(
+                events <= 50000,
+                t!(
+                    "The adapter sent too many events",
+                    "Adapter gửi quá nhiều sự kiện"
+                )
+            );
+            let value = || {
+                row["text"]
+                    .as_str()
+                    .context(t!("text is missing", "Thiếu text"))
+            };
             if matches!(row["type"].as_str(), Some("done" | "error"))
                 && let Some(cost) = crate::metrics::Cost::parse(&row["cost_usd"], false)
             {
@@ -54,10 +79,13 @@ impl Runtime {
                     let thread = row["thread"]
                         .as_str()
                         .filter(|s| !s.is_empty() && s.len() <= 256)
-                        .context("Thiếu thread")?;
+                        .context(t!("thread is missing", "Thiếu thread"))?;
                     ensure!(
                         job.thread.as_deref().is_none_or(|old| old == thread),
-                        "Sai thread khi tiếp tục"
+                        t!(
+                            "The thread is wrong for this session",
+                            "Sai thread khi tiếp tục"
+                        )
                     );
                     self.emit(Event::Ready {
                         thread: thread.into(),
@@ -68,15 +96,22 @@ impl Runtime {
                 }
                 Some("delta") if ready => {
                     answer.push_str(value()?);
-                    ensure!(answer.len() <= 4_000_000, "Câu trả lời quá lớn");
+                    ensure!(
+                        answer.len() <= 4_000_000,
+                        t!("The answer is too large", "Câu trả lời quá lớn")
+                    );
                     if events == 2 || streamed.elapsed() >= Duration::from_millis(70) {
                         self.emit(Event::Live("stream".into(), redact(&answer)));
                         streamed = Instant::now();
                     }
                 }
                 Some("check") if ready => {
-                    let command = row["command"].as_str().context("Thiếu command")?;
-                    let code = row["exit"].as_i64().context("Thiếu exit")?;
+                    let command = row["command"]
+                        .as_str()
+                        .context(t!("command is missing", "Thiếu command"))?;
+                    let code = row["exit"]
+                        .as_i64()
+                        .context(t!("exit is missing", "Thiếu exit"))?;
                     self.emit(Event::Check(redact(command), code == 0));
                     self.emit(Event::Item(
                         String::new(),
@@ -99,12 +134,19 @@ impl Runtime {
                     bail!(
                         "{} · {}",
                         c.id.as_str(),
-                        redact(row["message"].as_str().unwrap_or("Adapter báo lỗi"))
+                        redact(
+                            row["message"]
+                                .as_str()
+                                .unwrap_or(t!("The adapter reported an error", "Adapter báo lỗi"))
+                        )
                     )
                 }
                 Some("done") if ready => {
                     let output = row["text"].as_str().unwrap_or(&answer);
-                    ensure!(!output.trim().is_empty(), "Adapter trả về rỗng");
+                    ensure!(
+                        !output.trim().is_empty(),
+                        t!("The adapter returned nothing", "Adapter trả về rỗng")
+                    );
                     counter.current = Usage::parse(&row["usage"]);
                     child.check_exit()?;
                     self.emit(Event::Item(
@@ -114,7 +156,10 @@ impl Runtime {
                     ));
                     return Ok(Status::Done);
                 }
-                _ => bail!("Sự kiện adapter không hợp lệ hoặc sai thứ tự"),
+                _ => bail!(t!(
+                    "An adapter event is not valid or out of order",
+                    "Sự kiện adapter không hợp lệ hoặc sai thứ tự"
+                )),
             }
         }
     }

@@ -36,10 +36,10 @@ pub struct Activity {
 impl Activity {
     pub fn label(&self) -> &'static str {
         match (&self.status, self.work) {
-            (Status::Running, Work::Thinking) => "Suy nghĩ",
-            (Status::Running, Work::Editing) => "Sửa tệp",
-            (Status::Running, Work::Testing) => "Chạy test",
-            (Status::Sleeping, _) => "Rảnh",
+            (Status::Running, Work::Thinking) => t!("Thinking", "Suy nghĩ"),
+            (Status::Running, Work::Editing) => t!("Editing files", "Sửa tệp"),
+            (Status::Running, Work::Testing) => t!("Running tests", "Chạy test"),
+            (Status::Sleeping, _) => t!("Idle", "Rảnh"),
             _ => self.status.label(),
         }
     }

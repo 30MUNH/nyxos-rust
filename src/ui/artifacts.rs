@@ -13,7 +13,10 @@ fn local(root: &Path, name: &str) -> Result<PathBuf> {
     let path = crate::platform::canonicalize(root.join(name))?;
     ensure!(
         path.starts_with(root) && path.is_file(),
-        "Chọn tệp trong thư mục phiên"
+        t!(
+            "Choose a file in the session folder",
+            "Chọn tệp trong thư mục phiên"
+        )
     );
     Ok(path)
 }
@@ -25,7 +28,10 @@ fn read(root: &Path, name: &str, page: u32) -> Result<Preview> {
         .unwrap_or("")
         .to_lowercase();
     let size = path.metadata()?.len();
-    ensure!(size <= 20 * 1024 * 1024, "Giới hạn tệp 20 MiB");
+    ensure!(
+        size <= 20 * 1024 * 1024,
+        t!("Files can be up to 20 MiB", "Giới hạn tệp 20 MiB")
+    );
     let bytes = match ext.as_str() {
         "pdf" => {
             let n = page.to_string();
@@ -46,7 +52,10 @@ fn read(root: &Path, name: &str, page: u32) -> Result<Preview> {
             )?;
             ensure!(
                 output.status.success() && !output.stdout.is_empty(),
-                "Không đọc được trang {n} · cần pdftoppm"
+                tf!(
+                    "Page {n} could not be read · pdftoppm is needed",
+                    "Không đọc được trang {n} · cần pdftoppm"
+                )
             );
             output.stdout
         }
@@ -56,10 +65,19 @@ fn read(root: &Path, name: &str, page: u32) -> Result<Preview> {
             std::fs::File::open(&path)?
                 .take(2 * 1024 * 1024)
                 .read_to_end(&mut buf)?;
-            ensure!(!buf.contains(&0), "Định dạng nhị phân chưa được hỗ trợ");
+            ensure!(
+                !buf.contains(&0),
+                t!(
+                    "This binary format is not supported",
+                    "Định dạng nhị phân chưa được hỗ trợ"
+                )
+            );
             let mut text = context::redact(&String::from_utf8_lossy(&buf));
             if size > buf.len() as u64 {
-                text.push_str("\n… Chỉ hiển thị 2 MiB đầu");
+                text.push_str(t!(
+                    "\n… Only the first 2 MiB are shown",
+                    "\n… Chỉ hiển thị 2 MiB đầu"
+                ));
             }
             return Ok(Preview::Text(
                 text,
@@ -96,7 +114,7 @@ pub(super) fn snippet(root: &FsPath, target: &Target) -> Result<String> {
     std::fs::File::open(path)?
         .take(128 * 1024)
         .read_to_end(&mut buf)?;
-    ensure!(!buf.contains(&0), "Tệp nhị phân");
+    ensure!(!buf.contains(&0), t!("Binary file", "Tệp nhị phân"));
     let code = context::redact(&String::from_utf8_lossy(&buf));
     let first = target.line.saturating_sub(3);
     let lines = code
@@ -106,7 +124,10 @@ pub(super) fn snippet(root: &FsPath, target: &Target) -> Result<String> {
         .take(5)
         .map(|(i, s)| format!("{}   {}", i + 1, context::truncate(s, 110)))
         .collect::<Vec<_>>();
-    ensure!(!lines.is_empty(), "Ngoài giới hạn xem trước");
+    ensure!(
+        !lines.is_empty(),
+        t!("Outside the preview limit", "Ngoài giới hạn xem trước")
+    );
     Ok(lines.join("\n"))
 }
 
@@ -128,7 +149,11 @@ fn content(root: &FsPath, name: &str, page: u32, diff: bool) -> Result<Content> 
     if diff {
         let patch = crate::project::file_diff(root, relative)?;
         let text = if patch.is_empty() {
-            "Không có thay đổi so với HEAD".into()
+            t!(
+                "No changes compared with HEAD",
+                "Không có thay đổi so với HEAD"
+            )
+            .into()
         } else {
             patch
         };
@@ -259,7 +284,11 @@ impl Files {
                     };
                     doc.go(line, false);
                     if line > 1 && doc.line != line {
-                        self.issue = "Dòng nằm ngoài phần nội dung đã tải".into();
+                        self.issue = t!(
+                            "That line is outside the loaded part of the file",
+                            "Dòng nằm ngoài phần nội dung đã tải"
+                        )
+                        .into();
                     }
 
                     self.source = Some(doc);
@@ -277,7 +306,7 @@ impl Files {
             let edit = ui.add(
                 egui::TextEdit::singleline(&mut self.query)
                     .desired_width(188.)
-                    .hint_text("Tìm tệp · Ctrl+P"),
+                    .hint_text(t!("Find a file · Ctrl+P", "Tìm tệp · Ctrl+P")),
             );
             if self.focus == Some(Key::P) {
                 edit.request_focus();
@@ -290,7 +319,10 @@ impl Files {
                 pick = self.matches.first().copied();
             }
             if ui
-                .add_enabled(self.listing.is_none(), egui::Button::new("Quét lại"))
+                .add_enabled(
+                    self.listing.is_none(),
+                    egui::Button::new(t!("Rescan", "Quét lại")),
+                )
                 .clicked()
             {
                 self.scan(ui.ctx());
@@ -298,7 +330,7 @@ impl Files {
             if self.listing.is_some() {
                 ui.spinner();
             } else {
-                ui.small(format!("{} tệp", self.matches.len()));
+                ui.small(tf!("{} files", "{} tệp", self.matches.len()));
             }
         });
         let height = if self.tabs.is_empty() {
@@ -343,7 +375,10 @@ impl Files {
         let mut close = None;
         let mut switch = None;
         ui.horizontal_wrapped(|ui| {
-            if ui.selectable_label(self.picker, "Tệp · Ctrl+P").clicked() {
+            if ui
+                .selectable_label(self.picker, t!("Files · Ctrl+P", "Tệp · Ctrl+P"))
+                .clicked()
+            {
                 self.picker = !self.picker;
                 self.focus = Some(Key::P);
             }
@@ -357,7 +392,11 @@ impl Files {
                     {
                         switch = Some(i);
                     }
-                    if ui.small_button("×").on_hover_text("Đóng tệp").clicked() {
+                    if ui
+                        .small_button("×")
+                        .on_hover_text(t!("Close file", "Đóng tệp"))
+                        .clicked()
+                    {
                         close = Some(i);
                     }
                 });
@@ -437,7 +476,10 @@ impl Desktop {
         let path = match local(root, &target.file) {
             Ok(path) => path,
             Err(_) => {
-                self.note("Không tìm thấy tệp trong thư mục phiên");
+                self.note(t!(
+                    "The file was not found in the session folder",
+                    "Không tìm thấy tệp trong thư mục phiên"
+                ));
                 return;
             }
         };
@@ -498,7 +540,10 @@ impl Desktop {
 
     pub(super) fn files_ui(&mut self, ui: &mut egui::Ui) {
         let Some(i) = self.engine.selected() else {
-            ui.label("Chọn phiên để duyệt tệp.");
+            ui.label(t!(
+                "Choose a session to browse its files.",
+                "Chọn phiên để duyệt tệp."
+            ));
             return;
         };
         let session = &self.engine.sessions[i];
@@ -522,9 +567,9 @@ impl Desktop {
         ui.horizontal_wrapped(|ui| {
             if f.picture.is_none() {
                 for (mode, name) in [
-                    (Mode::Code, "Code"),
+                    (Mode::Code, t!("Code", "Mã")),
                     (Mode::Diff, "Diff"),
-                    (Mode::Preview, "Preview"),
+                    (Mode::Preview, t!("Preview", "Xem trước")),
                 ] {
                     if mode == Mode::Preview && !f.source.as_ref().is_some_and(|d| d.markdown) {
                         continue;
@@ -535,21 +580,24 @@ impl Desktop {
                     }
                 }
             }
-            reload |= ui.button("Tải lại").clicked();
-            editor = ui.button("Mở IDE").clicked();
+            reload |= ui.button(t!("Reload", "Tải lại")).clicked();
+            editor = ui.button(t!("Open IDE", "Mở IDE")).clicked();
             ui.menu_button("IDE…", |ui| {
-                ui.label("Lệnh hoặc đường dẫn ứng dụng");
+                ui.label(t!(
+                    "Command or application path",
+                    "Lệnh hoặc đường dẫn ứng dụng"
+                ));
                 ui.add(
                     egui::TextEdit::singleline(&mut self.engine.settings.code_editor)
                         .hint_text("code, cursor, codium, zed"),
                 );
-                if ui.button("Lưu").clicked() {
+                if ui.button(t!("Save", "Lưu")).clicked() {
                     save = true;
                     ui.close_menu();
                 }
             });
             if target.file.to_lowercase().ends_with(".pdf") {
-                ui.label("Trang");
+                ui.label(t!("Page", "Trang"));
                 reload |= ui
                     .add(egui::DragValue::new(&mut f.page).range(1..=9999))
                     .changed();
@@ -590,7 +638,7 @@ impl Desktop {
         if let Some(text) = add {
             let draft = self.drafts.entry(session.id).or_default();
             if draft.text.len() + text.len() > 400000 {
-                self.note("Bản nháp vượt 400 KB");
+                self.note(t!("The draft is over 400 KB", "Bản nháp vượt 400 KB"));
                 return;
             }
             draft.text.push_str(&text);
@@ -599,7 +647,10 @@ impl Desktop {
             self.view = View::Expanded;
             self.pane = Pane::Chat;
             self.focus = true;
-            self.note("Đã thêm đoạn chọn vào bản nháp");
+            self.note(t!(
+                "Selection added to your draft",
+                "Đã thêm đoạn chọn vào bản nháp"
+            ));
             ui.ctx().request_repaint();
         }
         if save {
@@ -706,7 +757,9 @@ mod interactions {
             .shapes
             .iter()
             .find_map(|s| match &s.shape {
-                egui::Shape::Text(t) if t.galley.text() == "Thêm 2–2 vào chat" => {
+                egui::Shape::Text(t)
+                    if t.galley.text() == t!("Add 2–2 to chat", "Thêm 2–2 vào chat") =>
+                {
                     Some(t.visual_bounding_rect().center())
                 }
                 _ => None,

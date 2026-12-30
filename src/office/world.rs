@@ -9,7 +9,7 @@ pub struct Room {
     pub width: f32,
     pub depth: f32,
     pub index: Option<usize>,
-    pub label: &'static str,
+    pub label: [&'static str; 2],
 }
 impl Room {
     pub fn contains(self, p: Vec3) -> bool {
@@ -30,15 +30,16 @@ impl Room {
         )
     }
     pub fn title(self, cfg: &Settings) -> String {
+        let label = self.label[usize::from(crate::lang::vi())];
         let Some(i) = self.index else {
-            return self.label.into();
+            return label.into();
         };
         let name = &cfg.rooms[i];
         if name != &name.to_uppercase() {
             return name.clone();
         }
-        if name == &self.label.to_uppercase() {
-            return self.label.to_owned();
+        if self.label.iter().any(|l| name == &l.to_uppercase()) {
+            return label.to_owned();
         }
         name.clone()
     }
@@ -49,7 +50,7 @@ const fn room(
     width: f32,
     depth: f32,
     index: Option<usize>,
-    label: &'static str,
+    label: [&'static str; 2],
 ) -> Room {
     Room {
         center: v(x, 0., z),
@@ -60,16 +61,44 @@ const fn room(
     }
 }
 pub const ROOMS: [Room; 10] = [
-    room(8., 5., 16., 10., Some(0), "Điều hành"),
-    room(21.5, 5., 11., 10., Some(6), "Thiết kế UI UX"),
-    room(33.5, 5., 13., 10., None, "Máy chủ"),
-    room(4.5, 18.5, 9., 11., None, "Sảnh khách"),
-    room(15.5, 18.5, 13., 11., Some(1), "DevOps & Bảo mật"),
-    room(27., 18.5, 10., 11., Some(2), "Phát hành & Báo cáo"),
-    room(37., 18.5, 10., 11., Some(3), "Game 3D"),
-    room(45., 5., 10., 10., Some(4), "QA & Review"),
-    room(47., 18.5, 10., 11., Some(5), "Nghiên cứu"),
-    room(55., 5., 10., 10., Some(7), "Phát triển Backend"),
+    room(8., 5., 16., 10., Some(0), ["Management", "Điều hành"]),
+    room(
+        21.5,
+        5.,
+        11.,
+        10.,
+        Some(6),
+        ["UI UX Design", "Thiết kế UI UX"],
+    ),
+    room(33.5, 5., 13., 10., None, ["Servers", "Máy chủ"]),
+    room(4.5, 18.5, 9., 11., None, ["Lobby", "Sảnh khách"]),
+    room(
+        15.5,
+        18.5,
+        13.,
+        11.,
+        Some(1),
+        ["DevOps & Security", "DevOps & Bảo mật"],
+    ),
+    room(
+        27.,
+        18.5,
+        10.,
+        11.,
+        Some(2),
+        ["Releases & Reports", "Phát hành & Báo cáo"],
+    ),
+    room(37., 18.5, 10., 11., Some(3), ["Game 3D", "Game 3D"]),
+    room(45., 5., 10., 10., Some(4), ["QA & Review", "QA & Review"]),
+    room(47., 18.5, 10., 11., Some(5), ["Research", "Nghiên cứu"]),
+    room(
+        55.,
+        5.,
+        10.,
+        10.,
+        Some(7),
+        ["Backend Development", "Phát triển Backend"],
+    ),
 ];
 
 #[derive(serde::Deserialize)]

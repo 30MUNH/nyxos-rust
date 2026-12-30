@@ -2,7 +2,7 @@
 
 mod probe;
 use anyhow::{Result, ensure};
-use nyxos_rust::{engine::Engine, protocol, store, ui::Desktop};
+use nyxos_rust::{engine::Engine, protocol, store, t, ui::Desktop};
 use std::path::PathBuf;
 fn main() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
@@ -10,11 +10,20 @@ fn main() -> Result<()> {
     let data = std::env::var_os("NYX_DATA_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| store::default_dir().to_owned());
-    ensure!(data.is_absolute(), "NYX_DATA_DIR cần đường dẫn tuyệt đối");
+    ensure!(
+        data.is_absolute(),
+        t!(
+            "NYX_DATA_DIR must be an absolute path",
+            "NYX_DATA_DIR cần đường dẫn tuyệt đối"
+        )
+    );
     if std::env::var_os("NYX_DATA_DIR").is_some() && data.exists() {
         ensure!(
             data.join("sessions").is_dir() || data.read_dir()?.next().is_none(),
-            "Chọn thư mục dữ liệu NyxOS hoặc thư mục trống"
+            t!(
+                "Choose a NyxOS data folder or an empty folder",
+                "Chọn thư mục dữ liệu NyxOS hoặc thư mục trống"
+            )
         );
     }
     if args.first().is_some_and(|x| x == "--models") {
@@ -38,14 +47,20 @@ fn main() -> Result<()> {
             println!("{}", e.export()?.display());
             return Ok(());
         }
-        _ => anyhow::bail!("Dùng --help để xem cú pháp"),
+        _ => anyhow::bail!(t!(
+            "Use --help to see the options",
+            "Dùng --help để xem cú pháp"
+        )),
     };
     let temp = screenshot
         .as_ref()
         .map(|_| tempfile::tempdir())
         .transpose()?;
     if let Some(file) = &screenshot {
-        ensure!(!file.exists(), "Ảnh đã tồn tại");
+        ensure!(
+            !file.exists(),
+            t!("The image already exists", "Ảnh đã tồn tại")
+        );
     }
     let engine = Engine::open(temp.as_ref().map_or(data, |d| d.path().to_owned()), exe)?;
     let icon = eframe::icon_data::from_png_bytes(include_bytes!("../assets/nyxos.png"))?;

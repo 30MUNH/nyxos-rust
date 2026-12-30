@@ -6,6 +6,7 @@ First public version.
 
 - A 3D office, chat, multiple agents, Git worktrees, workflows, limits and costs for Codex CLI, Claude Code, OpenAI-compatible APIs and JSONL adapters.
 - A first-run setup screen whose main button follows the CLIs found on the machine.
+- An interface in English (default) and Vietnamese, with a switch on the first-run screen and in Settings.
 - Windows finds Claude Code when it is installed through npm.
 - Reproducible benchmarks against the CLIs in `scripts/bench.py`. [Results](docs/BENCHMARKS.md)
 

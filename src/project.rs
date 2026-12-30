@@ -15,7 +15,13 @@ fn git(cwd: &Path) -> Command {
 }
 fn field(cwd: &Path, args: &[&str]) -> Result<String> {
     let out = git(cwd).args(args).output()?;
-    ensure!(out.status.success(), "Cần thư mục Git đã có commit");
+    ensure!(
+        out.status.success(),
+        t!(
+            "A Git folder with at least one commit is needed",
+            "Cần thư mục Git đã có commit"
+        )
+    );
     Ok(String::from_utf8(out.stdout)?.trim_end().to_owned())
 }
 pub fn check_head(cwd: &Path) -> Result<()> {
@@ -36,8 +42,11 @@ pub fn isolate(source: &Path, data: &Path) -> Result<(PathBuf, Worktree)> {
         .output()?;
     ensure!(
         result.status.success(),
-        "Không thể tạo worktree · {}",
-        context::redact(&String::from_utf8_lossy(&result.stderr))
+        tf!(
+            "The worktree could not be created · {}",
+            "Không thể tạo worktree · {}",
+            context::redact(&String::from_utf8_lossy(&result.stderr))
+        )
     );
     let path = checkout.join(prefix);
     if !path.is_dir() {
@@ -45,7 +54,10 @@ pub fn isolate(source: &Path, data: &Path) -> Result<(PathBuf, Worktree)> {
             .args(["worktree", "remove"])
             .arg(&checkout)
             .status();
-        anyhow::bail!("Thư mục con chưa có trong HEAD")
+        anyhow::bail!(t!(
+            "The subfolder is not in HEAD yet",
+            "Thư mục con chưa có trong HEAD"
+        ))
     }
     let _ = tmp.keep();
     Ok((
@@ -73,11 +85,17 @@ fn bounded(command: &mut Command, allow_diff: bool) -> Result<Vec<u8>> {
     read?;
     ensure!(
         data.len() <= MAX_PATCH,
-        "Thay đổi vượt 2 MiB. Mở bằng IDE để xem thêm."
+        t!(
+            "The changes are over 2 MiB. Open them in your IDE to see more.",
+            "Thay đổi vượt 2 MiB. Mở bằng IDE để xem thêm."
+        )
     );
     ensure!(
         status.success() || (allow_diff && status.code() == Some(1)),
-        "Không đọc được thay đổi Git"
+        t!(
+            "The Git changes could not be read",
+            "Không đọc được thay đổi Git"
+        )
     );
     Ok(data)
 }
@@ -129,7 +147,7 @@ pub fn file_diff(cwd: &Path, relative: &Path) -> Result<String> {
 pub fn diff(cwd: &Path, base: &str) -> Result<String> {
     ensure!(
         base == "HEAD" || (base.len() >= 40 && base.bytes().all(|b| b.is_ascii_hexdigit())),
-        "Mốc Git không hợp lệ"
+        t!("The Git reference is not valid", "Mốc Git không hợp lệ")
     );
     let mut patch = bounded(
         git(cwd).args([
@@ -159,7 +177,13 @@ pub fn diff(cwd: &Path, base: &str) -> Result<String> {
         .filter(|s| !s.is_empty())
         .enumerate()
     {
-        ensure!(n < 100, "Quá 100 tệp mới. Hãy thu hẹp thư mục.");
+        ensure!(
+            n < 100,
+            t!(
+                "Over 100 new files. Choose a smaller folder.",
+                "Quá 100 tệp mới. Hãy thu hẹp thư mục."
+            )
+        );
         let name = std::str::from_utf8(raw)?;
         if name.split('/').any(|part| part.starts_with(".env"))
             || name.ends_with(".pem")
@@ -173,7 +197,10 @@ pub fn diff(cwd: &Path, base: &str) -> Result<String> {
         }
         ensure!(
             file.metadata()?.len() <= MAX_PATCH as u64,
-            "Tệp mới quá lớn để xem diff"
+            t!(
+                "A new file is too large to show in the diff",
+                "Tệp mới quá lớn để xem diff"
+            )
         );
         patch.extend(bounded(
             git(cwd).args([
@@ -189,7 +216,10 @@ pub fn diff(cwd: &Path, base: &str) -> Result<String> {
         )?);
         ensure!(
             patch.len() <= MAX_PATCH,
-            "Diff quá lớn để xem trong ứng dụng"
+            t!(
+                "The diff is too large to show in the app",
+                "Diff quá lớn để xem trong ứng dụng"
+            )
         );
     }
     Ok(String::from_utf8(patch)?)
@@ -206,25 +236,37 @@ pub fn apply(
 ) -> Result<()> {
     ensure!(
         cwd != tree.source && !selected.is_empty() && reviewed.contains(selected),
-        "Chưa chọn thay đổi"
+        t!("No change is selected", "Chưa chọn thay đổi")
     );
     ensure!(
         field(cwd, &["rev-parse", "--show-prefix"])?.is_empty()
             && field(&tree.source, &["rev-parse", "--show-prefix"])?.is_empty(),
-        "Áp dụng trực tiếp chỉ hỗ trợ thư mục gốc Git"
+        t!(
+            "Applying directly only works in a Git root folder",
+            "Áp dụng trực tiếp chỉ hỗ trợ thư mục gốc Git"
+        )
     );
     ensure!(
         field(&tree.source, &["rev-parse", "HEAD"])? == tree.base
             && field(cwd, &["rev-parse", "HEAD"])? == tree.base,
-        "HEAD đã thay đổi. Hãy duyệt lại."
+        t!(
+            "HEAD has changed. Review again.",
+            "HEAD đã thay đổi. Hãy duyệt lại."
+        )
     );
     ensure!(
         diff(cwd, &tree.base)? == reviewed,
-        "Worktree đã thay đổi. Hãy tải lại."
+        t!(
+            "The worktree has changed. Reload it.",
+            "Worktree đã thay đổi. Hãy tải lại."
+        )
     );
     ensure!(
         !selected.contains("Binary files ") && context::redact(selected) == selected,
-        "Cần duyệt thủ công tệp nhị phân hoặc nội dung đã ẩn"
+        t!(
+            "Review binary files or redacted content yourself",
+            "Cần duyệt thủ công tệp nhị phân hoặc nội dung đã ẩn"
+        )
     );
     let target = if reverse { cwd } else { &tree.source };
     for check in [true, false] {
@@ -246,7 +288,10 @@ pub fn apply(
         send?;
         ensure!(
             status.success(),
-            "Patch xung đột hoặc đã được áp dụng. Hãy kiểm tra lại."
+            t!(
+                "The patch conflicts or is already applied. Check it again.",
+                "Patch xung đột hoặc đã được áp dụng. Hãy kiểm tra lại."
+            )
         );
     }
     Ok(())

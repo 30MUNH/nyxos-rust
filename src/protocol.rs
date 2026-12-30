@@ -25,7 +25,10 @@ mod plugin;
 struct Limited;
 impl std::fmt::Display for Limited {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("Dịch vụ giới hạn yêu cầu")
+        f.write_str(t!(
+            "The service is limiting requests",
+            "Dịch vụ giới hạn yêu cầu"
+        ))
     }
 }
 impl std::error::Error for Limited {}
@@ -64,18 +67,18 @@ impl Job {
         if let Some(s) = &self.snapshot
             && s.original_cwd != self.cwd
         {
-            text.push_str(&format!("\nNyxOS: Thư mục làm việc hiện tại là {:?}. Chỉ thao tác trong thư mục này, dùng đường dẫn tương đối. Bỏ qua đường dẫn thư mục làm việc trước đó trong lịch sử.",self.cwd));
+            text.push_str(&tf!("\nNyxOS: The current working folder is {:?}. Only work inside this folder and use relative paths. Ignore any earlier working folder paths in the history.", "\nNyxOS: Thư mục làm việc hiện tại là {:?}. Chỉ thao tác trong thư mục này, dùng đường dẫn tương đối. Bỏ qua đường dẫn thư mục làm việc trước đó trong lịch sử.",self.cwd));
         }
         if self.leader() {
             text.push_str(
-                "\nNyxOS: Tự xử lý việc ngắn như đọc tệp, tra cứu, chạy một bài test. \
+                t!("\nNyxOS: Handle short work yourself, such as reading a file, looking something up or running one test. Only delegate when the user asks, or when specialist skills, an independent check or parallel work would help. Only use nyx_delegate, wait for the user's approval and receive the result. Delegate each task once and ask for a short result with evidence. Use nyx_propose when a role is missing. Do not run other CLIs yourself.", "\nNyxOS: Tự xử lý việc ngắn như đọc tệp, tra cứu, chạy một bài test. \
                  Chỉ giao khi người dùng yêu cầu hoặc cần chuyên môn, kiểm tra độc lập hay chia việc song song có lợi. \
                  Chỉ dùng nyx_delegate, chờ người dùng duyệt và nhận kết quả. \
                  Giao mỗi việc một lần, yêu cầu kết quả ngắn kèm bằng chứng. \
-                 Dùng nyx_propose khi thiếu vai trò. Không tự gọi CLI khác.",
+                 Dùng nyx_propose khi thiếu vai trò. Không tự gọi CLI khác."),
             );
             if !self.choices.is_empty() {
-                text.push_str(&format!("\nKhi giao việc cho các agent sau, chọn model phù hợp từng nhiệm vụ qua tham số model: {:?}. Các agent khác giữ model cố định.",self.choices))
+                text.push_str(&tf!("\nWhen delegating to the following agents, choose a suitable model for each task with the model parameter: {:?}. Other agents keep their fixed model.", "\nKhi giao việc cho các agent sau, chọn model phù hợp từng nhiệm vụ qua tham số model: {:?}. Các agent khác giữ model cố định.",self.choices))
             }
         }
         text
@@ -265,8 +268,8 @@ pub(crate) fn initialized() -> Value {
 }
 fn dynamic_tools(team: &[String]) -> Value {
     json!([
-        {"type":"function","name":"nyx_delegate","description":"Giao việc cho một nhân viên NyxOS, chờ và nhận kết quả.","inputSchema":{"type":"object","properties":{"role":{"type":"string","enum":team},"task":{"type":"string"},"model":{"type":"string","description":"Model tùy chọn của agent ở chế độ tự động"}},"required":["role","task"],"additionalProperties":false}},
-        {"type":"function","name":"nyx_propose","description":"Đề xuất vai trò mới cho người dùng xét duyệt.","inputSchema":{"type":"object","properties":{"name":{"type":"string"},"instructions":{"type":"string"}},"required":["name","instructions"],"additionalProperties":false}}
+        {"type":"function","name":"nyx_delegate","description":t!("Delegate work to a NyxOS agent, wait and receive the result.", "Giao việc cho một nhân viên NyxOS, chờ và nhận kết quả."),"inputSchema":{"type":"object","properties":{"role":{"type":"string","enum":team},"task":{"type":"string"},"model":{"type":"string","description":t!("Optional model for an agent in automatic mode", "Model tùy chọn của agent ở chế độ tự động")}},"required":["role","task"],"additionalProperties":false}},
+        {"type":"function","name":"nyx_propose","description":t!("Propose a new role for the user to approve.", "Đề xuất vai trò mới cho người dùng xét duyệt."),"inputSchema":{"type":"object","properties":{"name":{"type":"string"},"instructions":{"type":"string"}},"required":["name","instructions"],"additionalProperties":false}}
     ])
 }
 fn thread_request(job: &Job) -> Value {
@@ -315,7 +318,8 @@ fn result(m: &Value) -> Result<&Value> {
         crate::access::check(e)?;
         bail!("{}", redact(&as_text(&e["message"])))
     }
-    m.get("result").context("Codex thiếu kết quả")
+    m.get("result")
+        .context(t!("Codex did not return a result", "Codex thiếu kết quả"))
 }
 pub fn models(exe: &Path, cwd: &Path) -> Result<Vec<String>> {
     model_list(exe, cwd).map_err(|e| crate::access::explain(e, Provider::Codex, ""))
@@ -329,7 +333,7 @@ fn model_list(exe: &Path, cwd: &Path) -> Result<Vec<String>> {
     loop {
         ensure!(
             start.elapsed() < Duration::from_secs(15),
-            "Hết giờ lấy model"
+            t!("Getting the models timed out", "Hết giờ lấy model")
         );
         let Some(m) = child.read(80)? else { continue };
         if m["id"].as_u64() != Some(id) || m.get("method").is_some() {
@@ -341,7 +345,7 @@ fn model_list(exe: &Path, cwd: &Path) -> Result<Vec<String>> {
         } else {
             for row in response["data"]
                 .as_array()
-                .context("Thiếu danh sách model")?
+                .context(t!("The model list is missing", "Thiếu danh sách model"))?
             {
                 if row["hidden"] == true {
                     continue;
@@ -355,7 +359,10 @@ fn model_list(exe: &Path, cwd: &Path) -> Result<Vec<String>> {
             }
         }
         id += 1;
-        ensure!(id < 100, "Quá nhiều trang model");
+        ensure!(
+            id < 100,
+            t!("Too many pages of models", "Quá nhiều trang model")
+        );
         child.send(&call(
             id,
             "model/list",
@@ -535,7 +542,9 @@ impl Runtime {
                     return Ok(true);
                 }
                 Err(mpsc::TryRecvError::Empty) => return Ok(false),
-                Ok(Control::Run(..)) => bail!("Đã có lượt đang chạy"),
+                Ok(Control::Run(..)) => {
+                    bail!(t!("A turn is already running", "Đã có lượt đang chạy"))
+                }
             }
         }
     }
@@ -577,7 +586,10 @@ impl Runtime {
             }
             ensure!(
                 start.elapsed() < Duration::from_secs(12),
-                "Codex khởi tạo quá thời gian"
+                t!(
+                    "Codex took too long to start",
+                    "Codex khởi tạo quá thời gian"
+                )
             );
             let Some(m) = p.read(30)? else { continue };
             if m.get("method").is_none() && m["id"] == id {
@@ -598,14 +610,23 @@ impl Runtime {
                     && job.role.read_only
                     && job.files.is_empty()
                     && job.thread.is_none(),
-                "Thiếu cấu hình riêng"
+                t!(
+                    "The private configuration is missing",
+                    "Thiếu cấu hình riêng"
+                )
             );
             return self.exec(job, counter, &job.text, &[]);
         }
         let (text, images) = context::message(&job.data, &job.text, &job.files)?;
-        ensure!(job.role.valid(), "Vai trò không hợp lệ");
+        ensure!(
+            job.role.valid(),
+            t!("The role is not valid", "Vai trò không hợp lệ")
+        );
         if let Some(source) = &job.snapshot {
-            ensure!(source.engine == job.role.engine, "Sai nhà cung cấp phiên");
+            ensure!(
+                source.engine == job.role.engine,
+                t!("The session's provider is wrong", "Sai nhà cung cấp phiên")
+            );
             if job.thread.is_none() {
                 source.verify(&job.data)?;
             }
@@ -649,7 +670,10 @@ impl Runtime {
                     self.emit(Event::Item(
                         String::new(),
                         "info".into(),
-                        format!("App-server chưa sẵn sàng ({e}). Chuyển sang exec chỉ đọc."),
+                        tf!(
+                            "The app-server is not ready ({e}). Switching to read-only exec.",
+                            "App-server chưa sẵn sàng ({e}). Chuyển sang exec chỉ đọc."
+                        ),
                     ));
                     return self.exec(job, counter, &text, &images);
                 }
@@ -669,7 +693,7 @@ impl Runtime {
                         .and_then(|f| f.thread.as_ref())
                         .is_none_or(|id| *id != tid)
                     && job.snapshot.as_ref().is_none_or(|s| s.id != tid),
-                "Sai ID phiên Codex"
+                t!("The Codex session ID is wrong", "Sai ID phiên Codex")
             );
             (p, tid, as_text(&r["model"]))
         };
@@ -714,7 +738,10 @@ impl Runtime {
             }
             ensure!(
                 !turn.is_empty() || self.start.elapsed() < Duration::from_secs(60),
-                "Chưa nhận xác nhận lượt. Kiểm tra lịch sử trước khi thử lại."
+                t!(
+                    "The turn was not confirmed. Check the history before trying again.",
+                    "Chưa nhận xác nhận lượt. Kiểm tra lịch sử trước khi thử lại."
+                )
             );
             progress.poll(self, &mut child);
             let Some(mut m) = child.read(30)? else {
@@ -734,7 +761,10 @@ impl Runtime {
                     let ack = result(&m)
                         .map_err(|e| crate::access::explain(e, Provider::Codex, ""))
                         .and_then(|v| {
-                            ensure!(v["turnId"] == turn, "Sai lượt điều chỉnh");
+                            ensure!(
+                                v["turnId"] == turn,
+                                t!("The adjusted turn is wrong", "Sai lượt điều chỉnh")
+                            );
                             Ok(())
                         });
                     self.emit(Event::Steered(ack.map_err(|e| e.to_string())));
@@ -949,7 +979,10 @@ impl Runtime {
             }
             ensure!(
                 started || self.start.elapsed() < Duration::from_secs(90),
-                "Codex exec chưa phản hồi sau 90 giây. Kiểm tra kết nối và chạy codex login status."
+                t!(
+                    "Codex exec did not respond after 90 seconds. Check your connection and run codex login status.",
+                    "Codex exec chưa phản hồi sau 90 giây. Kiểm tra kết nối và chạy codex login status."
+                )
             );
             let Some(m) = child.read(40)? else { continue };
             started = true;
@@ -965,11 +998,17 @@ impl Runtime {
                         match item["type"].as_str() {
                             Some("mcp_tool_call" | "mcpToolCall") => ensure!(
                                 profile.accepts(&as_text(&item["server"]), &as_text(&item["tool"])),
-                                "MCP ngoài hồ sơ riêng"
+                                t!(
+                                    "This MCP is outside the private profile",
+                                    "MCP ngoài hồ sơ riêng"
+                                )
                             ),
                             Some("agent_message" | "agentMessage") => {}
                             Some("command_execution" | "file_change" | "web_search") => {
-                                bail!("Thao tác ngoài quyền đọc của hồ sơ")
+                                bail!(t!(
+                                    "This action is outside the profile's read permission",
+                                    "Thao tác ngoài quyền đọc của hồ sơ"
+                                ))
                             }
                             _ => continue,
                         }
@@ -996,7 +1035,7 @@ impl Runtime {
                         m["error"]["message"]
                             .as_str()
                             .or(m["message"].as_str())
-                            .unwrap_or("Lỗi")
+                            .unwrap_or(t!("Error", "Lỗi"))
                     )
                 }
                 _ => {}
@@ -1013,7 +1052,7 @@ fn reject(p: &mut Process, m: &Value) -> Result<()> {
     };
     p.send(&reply(
         req.id.clone(),
-        req.response(false, "Yêu cầu bị từ chối"),
+        req.response(false, t!("The request was rejected", "Yêu cầu bị từ chối")),
     ))
 }
 fn request_detail(method: &str, p: &Value, changes: Option<&Value>) -> String {
@@ -1068,7 +1107,7 @@ fn describe(item: &Value, done: bool) -> Option<(&'static str, String)> {
             text
         }
         "fileChange" | "file_change" => {
-            let mut text = String::from("Thay đổi tệp");
+            let mut text = String::from(t!("File changes", "Thay đổi tệp"));
             for change in item["changes"].as_array().into_iter().flatten() {
                 let path = change["path"].as_str().unwrap_or_default();
                 let kind = change["kind"]["type"].as_str().unwrap_or("edit");
@@ -1084,7 +1123,7 @@ fn describe(item: &Value, done: bool) -> Option<(&'static str, String)> {
             format!("{} · {}", as_text(&item["server"]), as_text(&item["tool"]))
         }
         "dynamicToolCall" => format!("NyxOS · {}", as_text(&item["tool"])),
-        "webSearch" | "web_search" => format!("Tìm kiếm · {}", as_text(&item["query"])),
+        "webSearch" | "web_search" => tf!("Search · {}", "Tìm kiếm · {}", as_text(&item["query"])),
         "plan" => as_text(&item["text"]),
         "collabAgentToolCall" => {
             format!("{} · {}", as_text(&item["tool"]), as_text(&item["status"]))

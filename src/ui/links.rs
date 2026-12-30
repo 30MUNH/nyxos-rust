@@ -70,17 +70,27 @@ fn hover(ui: &mut egui::Ui, target: &Target) {
         data.insert_temp(id, (key, Instant::now(), value.clone()));
         (value, true)
     });
-    ui.strong(format!("{} · dòng {}", target.file, target.line));
+    ui.strong(tf!(
+        "{} · line {}",
+        "{} · dòng {}",
+        target.file,
+        target.line
+    ));
     if let Some(text) = result.get() {
         ui.monospace(text);
     } else {
-        ui.small("Đang tải…");
+        ui.small(t!("Loading…", "Đang tải…"));
         if start {
             let target = target.clone();
             let ctx = ui.ctx().clone();
             std::thread::spawn(move || {
-                let snippet = artifacts::snippet(&root, &target)
-                    .unwrap_or_else(|_| "Chỉ xem tệp văn bản trong dự án".into());
+                let snippet = artifacts::snippet(&root, &target).unwrap_or_else(|_| {
+                    t!(
+                        "Only text files in the project can be previewed",
+                        "Chỉ xem tệp văn bản trong dự án"
+                    )
+                    .into()
+                });
                 let _ = result.set(snippet);
                 ctx.request_repaint();
             });
@@ -93,14 +103,20 @@ fn interact(response: egui::Response, target: &Target) {
     }
     response.context_menu(|ui| {
         for (label, action) in [
-            ("Mở cạnh chat", Action::Open(target.clone())),
-            ("Mở bằng IDE", Action::Editor(target.clone())),
             (
-                "Chép đường dẫn tương đối",
+                t!("Open beside chat", "Mở cạnh chat"),
+                Action::Open(target.clone()),
+            ),
+            (
+                t!("Open in IDE", "Mở bằng IDE"),
+                Action::Editor(target.clone()),
+            ),
+            (
+                t!("Copy relative path", "Chép đường dẫn tương đối"),
                 Action::Copy(target.clone(), false),
             ),
             (
-                "Chép đường dẫn tuyệt đối",
+                t!("Copy absolute path", "Chép đường dẫn tuyệt đối"),
                 Action::Copy(target.clone(), true),
             ),
         ] {
@@ -231,27 +247,36 @@ pub(super) fn operation(ui: &mut egui::Ui, entry: &Entry, status: &Status) {
     let program = cmd.split_whitespace().next().unwrap_or_default();
     let action = match program {
         "Read" | "cat" | "head" | "tail" | "less" | "sed" | "bat" => "Read",
-        "Edit" | "Write" | "Thay" | "apply_patch" => "Edit",
+        "Edit" | "Write" | "File" | "Thay" | "apply_patch" => "Edit",
         "Search" | "rg" | "grep" | "find" | "Glob" | "Grep" | "Tìm" => "Search",
         _ if cmd.contains(" -lc 'rg ") => "Search",
         _ if cmd.contains(" -lc 'cat ") || cmd.contains(" -lc 'sed ") => "Read",
         _ => "Run",
     };
     let progress = match entry.kind.as_str() {
-        "running" if status.live() => ("Đang chạy", GOLD),
-        "running" => ("Đã dừng", MUTED),
-        "error" => ("Lỗi", RED),
-        _ => ("Xong", GREEN),
+        "running" if status.live() => (t!("Running", "Đang chạy"), GOLD),
+        "running" => (t!("Stopped", "Đã dừng"), MUTED),
+        "error" => (t!("Error", "Lỗi"), RED),
+        _ => (t!("Done", "Xong"), GREEN),
     };
-    let title = cmd.strip_prefix(action).unwrap_or(cmd).trim();
-    let title = if first == "Thay đổi tệp" {
+    let title = cmd
+        .strip_prefix(action)
+        .unwrap_or(cmd)
+        .trim_matches([' ', '·']);
+    let title = if matches!(first, "File changes" | "Thay đổi tệp") {
         entry.text.lines().nth(1).unwrap_or(title)
     } else {
         title
     };
     let limit = (ui.available_width() / 8.).clamp(18., 92.) as usize;
+    let label = match action {
+        "Read" => t!("Read", "Đọc"),
+        "Edit" => t!("Edit", "Sửa"),
+        "Search" => t!("Search", "Tìm"),
+        _ => t!("Run", "Chạy"),
+    };
     let text = format!(
-        "{action}  ·  {}   {}",
+        "{label}  ·  {}   {}",
         context::truncate(title, limit),
         progress.0
     );
@@ -368,7 +393,7 @@ mod tests {
             render(click(false, egui::PointerButton::Secondary));
             let result = render(vec![]);
             assert!(result.shapes.iter().any(
-                |s| matches!(&s.shape,egui::Shape::Text(t) if t.galley.text()=="Mở bằng IDE")
+                |s| matches!(&s.shape,egui::Shape::Text(t) if t.galley.text()==t!("Open in IDE", "Mở bằng IDE"))
             ));
         }
     }

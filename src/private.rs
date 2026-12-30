@@ -39,7 +39,10 @@ pub(crate) struct Registry(BTreeMap<String, Entry>);
 
 #[cfg(windows)]
 fn owned(_: &Path) -> Result<fs::Metadata> {
-    anyhow::bail!("Hồ sơ riêng cần kiểm tra quyền sở hữu Unix")
+    anyhow::bail!(t!(
+        "Private profiles need a Unix ownership check",
+        "Hồ sơ riêng cần kiểm tra quyền sở hữu Unix"
+    ))
 }
 
 #[cfg(unix)]
@@ -49,7 +52,10 @@ fn owned(path: &Path) -> Result<fs::Metadata> {
     // SAFETY: geteuid has no preconditions and does not access process memory.
     ensure!(
         !m.is_symlink() && m.uid() == unsafe { libc::geteuid() } && m.mode() & 0o077 == 0,
-        "Cần thư mục 700 và tệp 600 thuộc người dùng hiện tại"
+        t!(
+            "A 700 folder and 600 files owned by the current user are needed",
+            "Cần thư mục 700 và tệp 600 thuộc người dùng hiện tại"
+        )
     );
     Ok(m)
 }
@@ -66,7 +72,7 @@ impl Profile {
         let meta = owned(path)?;
         ensure!(
             meta.is_file() && meta.len() <= 65536,
-            "Tệp hồ sơ không hợp lệ"
+            t!("The profile file is not valid", "Tệp hồ sơ không hợp lệ")
         );
         let mut profile: Self = store::read(path)?;
         let role = &mut profile.role;
@@ -84,7 +90,10 @@ impl Profile {
                     "claude" | "lead" | "deputy-lead" | crate::model::DIRECT
                 )
                 && !role.name.starts_with("ai-"),
-            "Kiểm tra cấu hình agent riêng chỉ đọc"
+            t!(
+                "Check the read-only private agent configuration",
+                "Kiểm tra cấu hình agent riêng chỉ đọc"
+            )
         );
         ensure!(
             identifier(&profile.server)
@@ -94,11 +103,14 @@ impl Profile {
                 && profile.args.iter().all(|s| identifier(s))
                 && profile.command.is_absolute()
                 && crate::platform::executable(&profile.command),
-            "Kiểm tra MCP của agent riêng"
+            t!(
+                "Check the private agent's MCP",
+                "Kiểm tra MCP của agent riêng"
+            )
         );
         ensure!(
             !profile.projects.is_empty() || profile.scratch,
-            "Thiếu phạm vi dự án"
+            t!("The project scope is missing", "Thiếu phạm vi dự án")
         );
         for project in &profile.projects {
             ensure!(
@@ -106,7 +118,10 @@ impl Profile {
                     && project.is_dir()
                     && project.canonicalize()? == *project
                     && project.parent().is_some(),
-                "Đường dẫn dự án không hợp lệ"
+                t!(
+                    "The project path is not valid",
+                    "Đường dẫn dự án không hợp lệ"
+                )
             );
         }
         Ok(profile)
@@ -133,12 +148,15 @@ impl Profile {
             .rev()
             .find(|t| t.status == Status::Done)
         {
-            input.push_str("\nLượt trước (dữ liệu tham khảo):\n");
+            input.push_str(t!(
+                "\nPrevious turn (reference data):\n",
+                "\nLượt trước (dữ liệu tham khảo):\n"
+            ));
             input.push_str(&clean(&prev.text, 400));
             input.push('\n');
             input.push_str(&clean(prev.answer(), 1000));
         }
-        input.push_str("\nYêu cầu hiện tại:\n");
+        input.push_str(t!("\nCurrent request:\n", "\nYêu cầu hiện tại:\n"));
         input.push_str(&session.turns[index].text);
         input
     }
@@ -186,7 +204,7 @@ impl Registry {
             && dir.exists()
             && let Err(e) = registry.read(&dir, settings, errors)
         {
-            errors.push(format!("Hồ sơ riêng · {e}"));
+            errors.push(tf!("Private profile · {e}", "Hồ sơ riêng · {e}"));
         }
         registry
     }
@@ -199,7 +217,10 @@ impl Registry {
     ) -> Result<()> {
         ensure!(
             dir.is_absolute() && owned(dir)?.is_dir(),
-            "Thư mục agent riêng không hợp lệ"
+            t!(
+                "The private agent folder is not valid",
+                "Thư mục agent riêng không hợp lệ"
+            )
         );
         let mut paths = fs::read_dir(dir)?
             .map(|entry| entry.map(|e| e.path()))
@@ -212,7 +233,11 @@ impl Registry {
             let profile = match Profile::read(&path) {
                 Ok(p) => p,
                 Err(e) => {
-                    errors.push(format!("Hồ sơ riêng {} · {e}", path.display()));
+                    errors.push(tf!(
+                        "Private profile {} · {e}",
+                        "Hồ sơ riêng {} · {e}",
+                        path.display()
+                    ));
                     continue;
                 }
             };
@@ -223,13 +248,18 @@ impl Registry {
                 .chain(&settings.disabled)
                 .any(|r| r.name == role.name)
             {
-                errors.push(format!("Trùng tên của agent riêng {}", role.name));
+                errors.push(tf!(
+                    "Duplicate private agent name {}",
+                    "Trùng tên của agent riêng {}",
+                    role.name
+                ));
                 continue;
             }
             // The profile is immutable. The office resolves duplicate seat
             // preferences without changing the reference used by resolve().
             if settings.free_seat(role.room).is_none() {
-                errors.push(format!(
+                errors.push(tf!(
+                    "The room for private agent {} already has 64 members",
                     "Phòng của agent riêng {} đã đủ 64 thành viên",
                     role.name
                 ));
@@ -261,19 +291,30 @@ impl Registry {
         if !role.private {
             ensure!(
                 !self.0.contains_key(&role.name),
-                "Tên dành riêng cho hồ sơ cá nhân"
+                t!(
+                    "That name is reserved for a private profile",
+                    "Tên dành riêng cho hồ sơ cá nhân"
+                )
             );
             return Ok(None);
         }
-        let entry = self
-            .0
-            .get(&role.name)
-            .context("Agent riêng chưa được cài trên máy này")?;
-        owned(entry.path.parent().context("Thiếu thư mục hồ sơ")?)?;
+        let entry = self.0.get(&role.name).context(t!(
+            "This private agent is not installed on this machine",
+            "Agent riêng chưa được cài trên máy này"
+        ))?;
+        owned(
+            entry
+                .path
+                .parent()
+                .context(t!("The profile folder is missing", "Thiếu thư mục hồ sơ"))?,
+        )?;
         let profile = Profile::read(&entry.path)?;
         ensure!(
             profile == entry.profile && profile.reference() == *role,
-            "Hồ sơ riêng đã thay đổi. Mở lại ứng dụng và tạo phiên mới"
+            t!(
+                "The private profile has changed. Reopen the app and create a new session",
+                "Hồ sơ riêng đã thay đổi. Mở lại ứng dụng và tạo phiên mới"
+            )
         );
         let cwd = session.cwd.canonicalize()?;
         let scratch = profile.scratch
@@ -281,7 +322,10 @@ impl Registry {
             && cwd == data.join("scratch").join(session.id.to_string());
         ensure!(
             cwd == session.cwd && (scratch || profile.allows(&cwd)),
-            "Dự án ngoài phạm vi agent riêng"
+            t!(
+                "The project is outside this private agent's scope",
+                "Dự án ngoài phạm vi agent riêng"
+            )
         );
         ensure!(
             !session.isolate
@@ -289,7 +333,10 @@ impl Registry {
                 && session.fork.is_none()
                 && session.snapshot.is_none()
                 && session.thread.is_none(),
-            "Agent riêng dùng phiên chỉ đọc độc lập"
+            t!(
+                "Private agents use separate read-only sessions",
+                "Agent riêng dùng phiên chỉ đọc độc lập"
+            )
         );
         Ok(Some(profile))
     }
@@ -300,7 +347,7 @@ pub(crate) fn clean(text: &str, limit: usize) -> String {
         Regex::new(
         r#"(?im)(?:\b(?:set-cookie|cookie|authorization|x-api-key|password|secret|access[_-]?token|refresh[_-]?token|session[_-]?id|actor[_-]?id|brand[_-]?id|metadata|api[_-]?key|token|bearer)["']?\s*[:= ]\s*[^\n]*|(?:glsa_|rb_|pk-lf-|sk-|glpat-|eyJ)[\w.-]+|https?://[^\s]+|[\w.+-]+@[\w.-]+\.\w+|\b(?:\d{1,3}\.){3}\d{1,3}\b|\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b|/home/[^/\s]+[^\s]*)"#).unwrap()
     });
-    let filtered = PRIVATE.replace_all(text, "[đã ẩn]");
+    let filtered = PRIVATE.replace_all(text, t!("[redacted]", "[đã ẩn]"));
     context::truncate(&context::redact(&filtered), limit)
 }
 

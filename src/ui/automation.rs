@@ -5,36 +5,56 @@ use crate::flows::{Flow, Rule, Rules, Run, Step};
 fn concurrency_controls(ui: &mut egui::Ui, mode: &mut Concurrency) -> bool {
     let previous = *mode;
     ui.horizontal_wrapped(|ui| {
-        ui.label("Chạy song song");
-        ui.selectable_value(mode, Concurrency::Auto, "Auto")
-            .on_hover_text("Điều chỉnh theo CPU và RAM, ưu tiên giữ máy phản hồi tốt");
-        ui.selectable_value(mode, Concurrency::Performance, "Performance")
-            .on_hover_text("Ưu tiên tốc độ với mức dự phòng CPU và RAM thấp hơn");
+        ui.label(t!("Run in parallel", "Chạy song song"));
+        ui.selectable_value(mode, Concurrency::Auto, t!("Auto", "Tự động"))
+            .on_hover_text(t!(
+                "Adjusts to CPU and RAM, and keeps your machine responsive",
+                "Điều chỉnh theo CPU và RAM, ưu tiên giữ máy phản hồi tốt"
+            ));
+        ui.selectable_value(
+            mode,
+            Concurrency::Performance,
+            t!("Performance", "Hiệu suất"),
+        )
+        .on_hover_text(t!(
+            "Favors speed, with less CPU and RAM kept free",
+            "Ưu tiên tốc độ với mức dự phòng CPU và RAM thấp hơn"
+        ));
         let custom = matches!(mode, Concurrency::Custom(_));
-        if ui.selectable_label(custom, "Custom").clicked() && !custom {
+        if ui
+            .selectable_label(custom, t!("Custom", "Tùy chỉnh"))
+            .clicked()
+            && !custom
+        {
             *mode = Concurrency::Custom(Some(2));
         }
         if let Concurrency::Custom(limit) = mode {
             egui::ComboBox::from_id_salt("concurrency")
-                .selected_text(
-                    limit.map_or_else(|| "Không giới hạn".to_owned(), |n| format!("{n} agent")),
-                )
+                .selected_text(limit.map_or_else(
+                    || t!("Unlimited", "Không giới hạn").to_owned(),
+                    |n| format!("{n} agent"),
+                ))
                 .show_ui(ui, |ui| {
                     for n in [2, 4, 8, 16] {
                         ui.selectable_value(limit, Some(n), format!("{n} agent"));
                     }
-                    ui.selectable_value(limit, None, "Không giới hạn");
+                    ui.selectable_value(limit, None, t!("Unlimited", "Không giới hạn"));
                 });
         }
     });
     match mode {
-        Concurrency::Auto => {
-            ui.small("Tự điều chỉnh theo CPU và RAM khả dụng, dành tài nguyên cho desktop.")
-        }
-        Concurrency::Performance => ui.small("Tận dụng thêm CPU và RAM cho các bước độc lập."),
-        Concurrency::Custom(_) => {
-            ui.small("Áp dụng giới hạn đã chọn cho cả nhóm, bỏ qua mức tải CPU và RAM.")
-        }
+        Concurrency::Auto => ui.small(t!(
+            "Adjusts to the available CPU and RAM, and leaves resources for your desktop.",
+            "Tự điều chỉnh theo CPU và RAM khả dụng, dành tài nguyên cho desktop."
+        )),
+        Concurrency::Performance => ui.small(t!(
+            "Uses more CPU and RAM for independent steps.",
+            "Tận dụng thêm CPU và RAM cho các bước độc lập."
+        )),
+        Concurrency::Custom(_) => ui.small(t!(
+            "Applies your limit to the whole group, regardless of CPU and RAM load.",
+            "Áp dụng giới hạn đã chọn cho cả nhóm, bỏ qua mức tải CPU và RAM."
+        )),
     };
     previous != *mode
 }
@@ -66,7 +86,10 @@ impl Desktop {
             .as_ref()
             .is_some_and(|r| !r.finished && !r.stopped)
         {
-            self.note("Đã bỏ lịch vì có quy trình đang chạy");
+            self.note(t!(
+                "The schedule was dropped because a workflow is running",
+                "Đã bỏ lịch vì có quy trình đang chạy"
+            ));
         } else if let Err(e) = run.preflight(&self.engine) {
             self.error(e)
         } else {
@@ -97,9 +120,9 @@ impl Desktop {
             .unwrap_or_else(|e| error = Some(e));
             ui.horizontal_wrapped(|ui| {
                 egui::ComboBox::from_id_salt("templates")
-                    .selected_text("Chọn mẫu")
+                    .selected_text(t!("Choose template", "Chọn mẫu"))
                     .show_ui(ui, |ui| {
-                        if ui.button("Duyệt thay đổi mặc định").clicked() {
+                        if ui.button(t!("Default change review", "Duyệt thay đổi mặc định")).clicked() {
                             a.flow = Flow::default();
                             a.rules.clear();
                         }
@@ -123,9 +146,9 @@ impl Desktop {
                     .position(|f| f.name == a.flow.name);
                 if ui
                     .button(if found.is_some() {
-                        "Cập nhật mẫu"
+                        t!("Update template", "Cập nhật mẫu")
                     } else {
-                        "Lưu mẫu"
+                        t!("Save template", "Lưu mẫu")
                     })
                     .clicked()
                 {
@@ -145,7 +168,7 @@ impl Desktop {
                     }
                 }
                 if let Some(n) = found
-                    && ui.button("Gỡ mẫu").clicked()
+                    && ui.button(t!("Remove template", "Gỡ mẫu")).clicked()
                 {
                     engine.settings.flows.remove(n);
                     engine.settings.plans.remove(&a.flow.name);
@@ -156,7 +179,7 @@ impl Desktop {
                 egui::TextEdit::multiline(&mut a.task)
                     .desired_rows(2)
                     .desired_width(f32::INFINITY)
-                    .hint_text("Nhiệm vụ chung cho các bước trong thư mục phiên đang chọn"),
+                    .hint_text(t!("Shared task for the steps, in the selected session's folder", "Nhiệm vụ chung cho các bước trong thư mục phiên đang chọn")),
             );
             ui.add_space(8.);
             let mut remove = None;
@@ -165,7 +188,7 @@ impl Desktop {
             for (i, step) in a.flow.steps.iter_mut().enumerate() {
                 ui.push_id(i, |ui| {
                     ui.horizontal_wrapped(|ui| {
-                        ui.label(RichText::new(format!("Bước {}", i + 1)).font(bold(14.)));
+                        ui.label(RichText::new(tf!("Step {}", "Bước {}", i + 1)).font(bold(14.)));
                         egui::ComboBox::from_id_salt("role")
                             .selected_text(&step.role)
                             .show_ui(ui, |ui| {
@@ -178,8 +201,8 @@ impl Desktop {
                                 }
                             });
                         if i > 0 {
-                            ui.checkbox(&mut step.parallel, "Cùng nhóm trước");
-                            if ui.button("Lên").clicked() {
+                            ui.checkbox(&mut step.parallel, t!("Same group as previous", "Cùng nhóm trước"));
+                            if ui.button(t!("Up", "Lên")).clicked() {
                                 swap = Some(i);
                             }
                         } else {
@@ -189,41 +212,41 @@ impl Desktop {
                         {
                             ui.small(r.engine.label());
                             if !r.read_only {
-                                ui.checkbox(&mut step.write, "Cho sửa tệp");
+                                ui.checkbox(&mut step.write, t!("Can edit files", "Cho sửa tệp"));
                             } else {
                                 step.write = false;
                             }
                         }
-                        if ui.button("Xóa").clicked() {
+                        if ui.button(t!("Delete", "Xóa")).clicked() {
                             remove = Some(i);
                         }
                     });
                     ui.add(
                         egui::TextEdit::singleline(&mut step.action)
                             .desired_width(f32::INFINITY)
-                            .hint_text("Chỉ dẫn cho bước này"),
+                            .hint_text(t!("Instructions for this step", "Chỉ dẫn cho bước này")),
                     );
                     let rule = &mut a.rules[i];
                     ui.horizontal_wrapped(|ui| {
-                        ui.label("Sau bước");
+                        ui.label(t!("After step", "Sau bước"));
                         ui.add(
                             egui::TextEdit::singleline(&mut rule.after)
                                 .desired_width(84.)
-                                .hint_text("Tự động"),
+                                .hint_text(t!("Automatic", "Tự động")),
                         )
-                        .on_hover_text("Nhập 1,2 hoặc - để chạy độc lập. Để trống để theo nhóm.");
+                        .on_hover_text(t!("Enter 1,2 or - to run independently. Leave empty to follow the groups.", "Nhập 1,2 hoặc - để chạy độc lập. Để trống để theo nhóm."));
                         ui.add(
                             egui::TextEdit::singleline(&mut rule.file)
                                 .desired_width(160.)
-                                .hint_text("Cần tệp có sẵn"),
+                                .hint_text(t!("Required existing file", "Cần tệp có sẵn")),
                         );
                         ui.add(
                             egui::TextEdit::singleline(&mut rule.test)
                                 .desired_width(210.)
-                                .hint_text("Lệnh test bắt buộc"),
+                                .hint_text(t!("Required test command", "Lệnh test bắt buộc")),
                         );
                         if step.role == "cross-reviewer" {
-                            ui.checkbox(&mut rule.skip_review, "Dùng lại nếu Git và yêu cầu trùng");
+                            ui.checkbox(&mut rule.skip_review, t!("Reuse if Git and the request match", "Dùng lại nếu Git và yêu cầu trùng"));
                         }
                     });
                     ui.separator();
@@ -243,7 +266,7 @@ impl Desktop {
                 }
             }
             ui.horizontal_wrapped(|ui| {
-                if ui.button("+ Bước").clicked() {
+                if ui.button(t!("+ Step", "+ Bước")).clicked() {
                     a.flow.steps.push(Step {
                         role: DIRECT.into(),
                         action: String::new(),
@@ -252,11 +275,11 @@ impl Desktop {
                     });
                 }
                 let count = a.flow.steps.len();
-                ui.label("Sau");
+                ui.label(t!("Starts after", "Sau"));
                 ui.add(
                     egui::DragValue::new(&mut a.delay)
                         .range(0..=10080)
-                        .suffix(" phút"),
+                        .suffix(t!(" minutes", " phút")),
                 );
                 let allowed = a.delay == 0
                     || (a.scheduled.is_none() && !a.flow.steps.iter().any(|s| s.write));
@@ -264,9 +287,9 @@ impl Desktop {
                     .add_enabled(
                         allowed && !busy && !a.task.trim().is_empty(),
                         primary(&if a.delay == 0 {
-                            format!("Chạy {count} bước")
+                            tf!("Run {count} steps", "Chạy {count} bước")
                         } else {
-                            "Hẹn chạy".into()
+                            t!("Schedule run", "Hẹn chạy").into()
                         }),
                     )
                     .clicked()
@@ -287,9 +310,9 @@ impl Desktop {
                         Err(e) => error = Some(e),
                     }
                 }
-                ui.small("Chỉ hẹn quy trình đọc khi app mở.");
+                ui.small(t!("Only read-only workflows can be scheduled, while the app is open.", "Chỉ hẹn quy trình đọc khi app mở."));
                 ui.small(
-                    "Bước ghi song song hoặc có phụ thuộc tùy chỉnh dùng worktree riêng từ HEAD.",
+                    t!("Writing steps that run in parallel or have custom dependencies use a separate worktree from HEAD.", "Bước ghi song song hoặc có phụ thuộc tùy chỉnh dùng worktree riêng từ HEAD."),
                 );
             });
         });
@@ -315,14 +338,14 @@ fn run_controls(
     let busy = a.run.as_ref().is_some_and(|r| !r.finished && !r.stopped);
     ui.horizontal_wrapped(|ui| {
         if ui
-            .add_enabled(!busy, egui::Button::new("Lịch sử chạy"))
+            .add_enabled(!busy, egui::Button::new(t!("Run history", "Lịch sử chạy")))
             .clicked()
         {
             a.history = Run::history(engine);
         }
         if !busy && !a.history.is_empty() {
             egui::ComboBox::from_id_salt("runs")
-                .selected_text("Mở lần chạy")
+                .selected_text(t!("Open run", "Mở lần chạy"))
                 .show_ui(ui, |ui| {
                     for &stamp in &a.history {
                         if let Some(date) = chrono::DateTime::from_timestamp_micros(stamp)
@@ -349,13 +372,14 @@ fn run_controls(
         }
     });
     if let Some((deadline, run)) = &a.scheduled {
-        ui.label(format!(
+        ui.label(tf!(
+            "{} · starts in {} seconds · session #{}",
             "{} · hẹn sau {} giây · phiên #{}",
             run.flow.name,
             deadline.saturating_duration_since(Instant::now()).as_secs(),
             run.origin
         ));
-        if ui.button("Hủy lịch").clicked() {
+        if ui.button(t!("Cancel schedule", "Hủy lịch")).clicked() {
             a.scheduled = None;
         }
     }
@@ -363,21 +387,24 @@ fn run_controls(
         run.follow_retries(engine);
         ui.horizontal_wrapped(|ui| {
             let state = if run.finished {
-                "Hoàn tất"
+                t!("Done", "Hoàn tất")
             } else if run.stopped {
-                "Đã dừng"
+                t!("Stopped", "Đã dừng")
             } else {
-                "Đang chạy"
+                t!("Running", "Đang chạy")
             };
             ui.label(
                 RichText::new(format!("{}  ·  {state}", run.flow.name))
                     .font(bold(16.))
                     .color(ACCENT),
             );
-            if !run.finished && !run.stopped && ui.button("Dừng quy trình").clicked() {
+            if !run.finished
+                && !run.stopped
+                && ui.button(t!("Stop workflow", "Dừng quy trình")).clicked()
+            {
                 run.cancel(engine)
             }
-            if run.stopped && ui.button("Tiếp tục").clicked() {
+            if run.stopped && ui.button(t!("Continue", "Tiếp tục")).clicked() {
                 match run.preflight(engine) {
                     Ok(()) => {
                         run.stopped = false;
@@ -428,10 +455,10 @@ fn run_controls(
                             } else {
                                 status_color(Some(&t.status))
                             },
-                            gate.unwrap_or("Hoàn tất"),
+                            gate.unwrap_or(t!("Done", "Hoàn tất")),
                         );
                         if node.reused {
-                            ui.small("Đã dùng lại review");
+                            ui.small(t!("Review reused", "Đã dùng lại review"));
                         }
                         let failed =
                             matches!(t.status, Status::Failed | Status::Stopped | Status::Blocked);
@@ -439,28 +466,31 @@ fn run_controls(
                         if !node.reused
                             && !run.finished
                             && (failed || unverified)
-                            && ui.button("Thử lại bước").clicked()
+                            && ui.button(t!("Retry step", "Thử lại bước")).clicked()
                         {
                             retry = Some(i);
                         }
                         if node.isolated && t.status == Status::Done {
-                            if ui.button("Duyệt diff").clicked() {
+                            if ui.button(t!("Review diff", "Duyệt diff")).clicked() {
                                 engine.select(id);
                                 review.choose(id, node.slot);
                                 desk.page = Some(Page::Review);
                             }
-                            if gate == Some("Chờ tích hợp diff")
+                            if gate == Some(t!("Waiting for diff integration", "Chờ tích hợp diff"))
                                 && can_integrate
                                 && ui
-                                    .button("Tôi đã tích hợp")
-                                    .on_hover_text("Xác nhận thủ công sau khi kiểm tra dự án gốc")
+                                    .button(t!("I have integrated this", "Tôi đã tích hợp"))
+                                    .on_hover_text(t!(
+                                        "Confirm this yourself after checking the original project",
+                                        "Xác nhận thủ công sau khi kiểm tra dự án gốc"
+                                    ))
                                     .clicked()
                             {
                                 integrate = Some(i);
                             }
                         }
                     } else {
-                        ui.small("Chưa chạy");
+                        ui.small(t!("Not run yet", "Chưa chạy"));
                     }
                 })
             });
@@ -478,17 +508,19 @@ fn run_controls(
         }
         if !run.finished && !run.stopped {
             if run.capacity == 0 {
-                ui.colored_label(GOLD, "Chờ tài nguyên");
+                ui.colored_label(GOLD, t!("Waiting for resources", "Chờ tài nguyên"));
             } else if run.monitor.unavailable() {
-                ui.small("Thiếu số liệu CPU/RAM");
+                ui.small(t!("CPU/RAM data is missing", "Thiếu số liệu CPU/RAM"));
             } else {
-                ui.small(format!(
+                ui.small(tf!(
+                    "Limit of {} agents",
                     "Giới hạn {} agent",
                     run.capacity.min(run.nodes.len())
                 ));
             }
         }
-        ui.small(format!(
+        ui.small(tf!(
+            "{used} tokens after cache · {samples} turns with data",
             "{used} token sau cache · {samples} lượt có số liệu"
         ));
         ui.separator();

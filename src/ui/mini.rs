@@ -39,13 +39,15 @@ impl Desktop {
                 window::title_bar(ui);
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("NyxOS").font(bold(16.)));
-                    ui.small(format!("{} đang chạy", self.engine.timers.len()));
+                    ui.small(tf!("{} running", "{} đang chạy", self.engine.timers.len()));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         restore |= ui
-                            .button("Mở rộng")
+                            .button(t!("Expand", "Mở rộng"))
                             .on_hover_text("Esc   ·   Ctrl+Shift+M")
                             .clicked();
-                        if !self.engine.pending.is_empty() && ui.add(primary("Duyệt")).clicked() {
+                        if !self.engine.pending.is_empty()
+                            && ui.add(primary(t!("Review", "Duyệt"))).clicked()
+                        {
                             self.approval_open = true;
                             restore = true;
                         }
@@ -71,13 +73,13 @@ impl Desktop {
                     )
                 });
                 if rows.is_empty() {
-                    ui.colored_label(MUTED, "Chưa có phiên đang chạy");
+                    ui.colored_label(MUTED, t!("No sessions running", "Chưa có phiên đang chạy"));
                 }
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     for s in rows.iter().take(12) {
                         ui.push_id(s.id, |ui| {
                             ui.horizontal(|ui| {
-                                let state = s.status_label("Mới");
+                                let state = s.status_label(t!("New", "Mới"));
                                 ui.colored_label(
                                     status_color(s.status()),
                                     if s.blocked().is_some() {
@@ -100,7 +102,7 @@ impl Desktop {
                                         .truncate()
                                         .frame(false),
                                 )
-                                .on_hover_text("Mở hội thoại")
+                                .on_hover_text(t!("Open conversation", "Mở hội thoại"))
                                 .clicked()
                             {
                                 open = Some(s.id);

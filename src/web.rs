@@ -14,14 +14,26 @@ impl eframe::App for WebOffice {
         egui::TopBottomPanel::top("menu").show(ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.strong("NyxOS");
-                if ui.button("Toàn cảnh").clicked() {
+                if ui.button(t!("Overview", "Toàn cảnh")).clicked() {
                     self.office.reset()
                 }
-                ui.toggle_value(&mut self.office.labels, "Tên phòng");
-                ui.selectable_value(&mut self.settings.lighting, Lighting::Auto, "Giờ thật");
-                ui.selectable_value(&mut self.settings.lighting, Lighting::Day, "Ngày");
-                ui.selectable_value(&mut self.settings.lighting, Lighting::Night, "Đêm");
-                ui.label("WebGL 2 · Xem văn phòng");
+                ui.toggle_value(&mut self.office.labels, t!("Room names", "Tên phòng"));
+                ui.selectable_value(
+                    &mut self.settings.lighting,
+                    Lighting::Auto,
+                    t!("Real time", "Giờ thật"),
+                );
+                ui.selectable_value(
+                    &mut self.settings.lighting,
+                    Lighting::Day,
+                    t!("Day", "Ngày"),
+                );
+                ui.selectable_value(
+                    &mut self.settings.lighting,
+                    Lighting::Night,
+                    t!("Night", "Đêm"),
+                );
+                ui.label(t!("WebGL 2 · Office viewer", "WebGL 2 · Xem văn phòng"));
             });
         });
         egui::CentralPanel::default()

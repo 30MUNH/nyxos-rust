@@ -170,7 +170,10 @@ impl Agents {
                 log.step(
                     "",
                     "info",
-                    "Phiên cha đã kết thúc. Đã dừng theo dõi.",
+                    t!(
+                        "The parent session has ended. Stopped following.",
+                        "Phiên cha đã kết thúc. Đã dừng theo dõi."
+                    ),
                     Instant::now(),
                 );
                 log.end(Status::Stopped, "", Instant::now());

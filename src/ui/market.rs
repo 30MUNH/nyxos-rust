@@ -28,7 +28,7 @@ fn load(path: &Path) -> Result<Package> {
     }
     ensure!(
         path.metadata()?.len() <= 256 * 1024,
-        "Gói JSON vượt 256 KiB"
+        t!("The JSON package is over 256 KiB", "Gói JSON vượt 256 KiB")
     );
     let package: Package = store::read(path)?;
     ensure!(
@@ -36,12 +36,18 @@ fn load(path: &Path) -> Result<Package> {
             && !package.agent.private
             && package.agent.valid()
             && !package.agent.instructions.trim().is_empty(),
-        "Gói vai trò không hợp lệ"
+        t!("The role package is not valid", "Gói vai trò không hợp lệ")
     );
     Ok(package)
 }
 fn export(dir: &Path, agent: Role) -> Result<PathBuf> {
-    ensure!(!agent.private, "Hồ sơ riêng chỉ dùng trên máy này");
+    ensure!(
+        !agent.private,
+        t!(
+            "Private profiles can only be used on this machine",
+            "Hồ sơ riêng chỉ dùng trên máy này"
+        )
+    );
     let folder = dir.join("market");
     store::private_dir(&folder)?;
     let file = folder.join(format!(
@@ -70,9 +76,15 @@ impl Desktop {
             ui.add(
                 egui::TextEdit::singleline(&mut state.search)
                     .desired_width(190.)
-                    .hint_text("Tìm agent hoặc chỉ dẫn"),
+                    .hint_text(t!(
+                        "Find an agent or instructions",
+                        "Tìm agent hoặc chỉ dẫn"
+                    )),
             );
-            if ui.add(primary("+ Tạo agent")).clicked() {
+            if ui
+                .add(primary(t!("+ Create agent", "+ Tạo agent")))
+                .clicked()
+            {
                 let mut role = self.engine.settings.roles[0].clone();
                 role.name.clear();
                 role.read_only = true;
@@ -82,7 +94,7 @@ impl Desktop {
                     new: true,
                 });
             }
-            if ui.button("Thư mục gói").clicked() {
+            if ui.button(t!("Package folder", "Thư mục gói")).clicked() {
                 let path = self.engine.store.dir.join("market");
                 match store::private_dir(&path) {
                     Ok(()) => review::open_code(&path),
@@ -94,9 +106,12 @@ impl Desktop {
             ui.add(
                 egui::TextEdit::singleline(&mut state.path)
                     .desired_width((ui.available_width() - 134.).max(80.))
-                    .hint_text("Đường dẫn gói JSON hoặc SKILL.md nội bộ"),
+                    .hint_text(t!(
+                        "Path to a local JSON package or SKILL.md",
+                        "Đường dẫn gói JSON hoặc SKILL.md nội bộ"
+                    )),
             );
-            if ui.button("Xem trước").clicked() {
+            if ui.button(t!("Preview", "Xem trước")).clicked() {
                 state.package = None;
                 match load(Path::new(state.path.trim())) {
                     Ok(p) => state.package = Some(p),
@@ -120,14 +135,17 @@ impl Desktop {
                 );
                 ui.label(&r.instructions);
                 ui.horizontal(|ui| {
-                    if ui.add(primary("Cấu hình và cài")).clicked() {
+                    if ui
+                        .add(primary(t!("Configure and install", "Cấu hình và cài")))
+                        .clicked()
+                    {
                         editor = Some(Editor {
                             role: r.clone(),
                             session: None,
                             new: true,
                         });
                     }
-                    if ui.button("Bỏ qua").clicked() {
+                    if ui.button(t!("Skip", "Bỏ qua")).clicked() {
                         dismiss = true;
                     }
                 });
@@ -150,21 +168,21 @@ impl Desktop {
                             r.engine.label(),
                             rights(r)
                         ));
-                        if ui.button("Giao việc").clicked() {
+                        if ui.button(t!("Assign work", "Giao việc")).clicked() {
                             launch = Some(r.name.clone());
                         }
                         if r.private {
                             icons::private_badge(ui);
                             return;
                         }
-                        if ui.button("Sửa").clicked() {
+                        if ui.button(t!("Edit", "Sửa")).clicked() {
                             editor = Some(Editor {
                                 role: r.clone(),
                                 session: None,
                                 new: false,
                             });
                         }
-                        if ui.button("Nhân bản").clicked() {
+                        if ui.button(t!("Duplicate", "Nhân bản")).clicked() {
                             let mut role = r.clone();
                             role.name.push_str("-copy");
                             editor = Some(Editor {
@@ -173,26 +191,31 @@ impl Desktop {
                                 new: true,
                             });
                         }
-                        if ui.button("Xuất gói").clicked() {
+                        if ui.button(t!("Export package", "Xuất gói")).clicked() {
                             match export(&self.engine.store.dir, r.clone()) {
                                 Ok(path) => {
                                     state.path = path.display().to_string();
                                     ui.ctx().copy_text(state.path.clone());
-                                    notice = Some("Đã sao chép đường dẫn gói");
+                                    notice = Some(t!(
+                                        "Package path copied",
+                                        "Đã sao chép đường dẫn gói"
+                                    ));
                                 }
                                 Err(e) => error = Some(e),
                             }
                         }
                         if !matches!(r.name.as_str(), "lead" | "deputy-lead")
-                            && ui.button("Tắt").clicked()
+                            && ui.button(t!("Turn off", "Tắt")).clicked()
                         {
                             disable = Some(n);
                         }
                     });
                     if r.private {
-                        ui.small(format!(
+                        ui.small(tf!(
+                            "{} · {} · Managed in your private profile",
                             "{} · {} · Quản lý trong hồ sơ cá nhân",
-                            r.model, r.effort
+                            r.model,
+                            r.effort
                         ));
                         ui.separator();
                         return;
@@ -214,11 +237,14 @@ impl Desktop {
                     continue;
                 }
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(format!("{}  ·  Đã tắt", r.name));
-                    if ui.button("Bật lại").clicked() {
+                    ui.label(tf!("{}  ·  Off", "{}  ·  Đã tắt", r.name));
+                    if ui.button(t!("Turn back on", "Bật lại")).clicked() {
                         install = Some((r.clone(), Some(n)));
                     }
-                    if ui.button("Gỡ và lưu gói").clicked() {
+                    if ui
+                        .button(t!("Remove and save package", "Gỡ và lưu gói"))
+                        .clicked()
+                    {
                         forget = Some(n);
                     }
                 });
@@ -236,8 +262,12 @@ impl Desktop {
                     continue;
                 }
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(format!("{}   ·   Mẫu tích hợp", r.name));
-                    if ui.button("Cài đặt").clicked() {
+                    ui.label(tf!(
+                        "{}   ·   Built-in template",
+                        "{}   ·   Mẫu tích hợp",
+                        r.name
+                    ));
+                    if ui.button(t!("Install", "Cài đặt")).clicked() {
                         install = Some((r.clone(), None));
                     }
                 });
@@ -292,9 +322,9 @@ impl Desktop {
 }
 fn rights(role: &Role) -> &str {
     if role.read_only {
-        "Chỉ đọc"
+        t!("Read-only", "Chỉ đọc")
     } else {
-        "Có quyền sửa"
+        t!("Can edit", "Có quyền sửa")
     }
 }
 fn matches(role: &Role, q: &str) -> bool {

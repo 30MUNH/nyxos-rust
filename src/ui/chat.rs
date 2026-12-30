@@ -45,10 +45,10 @@ impl Desktop {
             if let Some(name) = self.trace_name.clone() {
                 ui.horizontal(|ui| {
                     ui.colored_label(ACCENT, &name);
-                    if ui.button("Nhắn").clicked() {
+                    if ui.button(t!("Message", "Nhắn")).clicked() {
                         self.begin(&name)
                     }
-                    if ui.small_button("Tất cả").clicked() {
+                    if ui.small_button(t!("All", "Tất cả")).clicked() {
                         self.trace_name = None
                     }
                 });
@@ -58,7 +58,7 @@ impl Desktop {
                         .selected()
                         .is_none_or(|i| self.engine.sessions[i].role.name != name)
                 {
-                    ui.weak("Agent chưa có hoạt động.");
+                    ui.weak(t!("No agent activity yet.", "Agent chưa có hoạt động."));
                     return;
                 }
             }
@@ -72,7 +72,10 @@ impl Desktop {
                         action = Some((s.id, false));
                     }
                     ui.colored_label(status_color(s.status()), s.status().unwrap().label());
-                    if Icon::Stop.button(ui, "Dừng tất cả", false).clicked() {
+                    if Icon::Stop
+                        .button(ui, t!("Stop all", "Dừng tất cả"), false)
+                        .clicked()
+                    {
                         action = Some((s.id, true));
                     }
                 });
@@ -86,7 +89,7 @@ impl Desktop {
             }
             ui.add(
                 egui::TextEdit::singleline(&mut self.filter)
-                    .hint_text("Lọc hoạt động")
+                    .hint_text(t!("Filter activity", "Lọc hoạt động"))
                     .desired_width(f32::INFINITY),
             );
         }
@@ -102,7 +105,9 @@ impl Desktop {
             self.queue_bar(ui, id);
         }
         if let Some(parent) = parent
-            && ui.link("↑ Phiên giao việc").clicked()
+            && ui
+                .link(t!("↑ Delegating session", "↑ Phiên giao việc"))
+                .clicked()
         {
             self.select(parent);
             return;
@@ -142,7 +147,7 @@ impl Desktop {
                 {
                     let source = &self.engine.sessions[src];
                     ui.collapsing(
-                        format!("Ngữ cảnh từ #{} · {} lượt", f.source, f.count),
+                        tf!("Context from #{} · {} turns", "Ngữ cảnh từ #{} · {} lượt", f.source, f.count),
                         |ui| {
                             for t in source.turns.iter().take(f.count) {
                                 messages::user(ui, &t.text, &t.files);
@@ -156,22 +161,22 @@ impl Desktop {
                     ui.push_id(n, |ui| {
                         messages::user(ui, &t.text, &t.files);
                         if t.status == Status::Done && !t.verified() {
-                            ui.colored_label(GOLD, format!("Chưa xác minh · {}", t.required_test));
+                            ui.colored_label(GOLD, tf!("Not verified · {}", "Chưa xác minh · {}", t.required_test));
                         }
                         if t.status != Status::Done || t.revision.is_some() {
                             ui.horizontal_wrapped(|ui| {
                                 if t.revision.is_some()
-                                    && ui.small_button("Đối chiếu Git").clicked()
+                                    && ui.small_button(t!("Compare Git", "Đối chiếu Git")).clicked()
                                 {
                                     compare = t.revision.clone();
                                 }
                                 ui.colored_label(status_color(Some(&t.status)), t.status_label());
                                 if matches!(t.status, Status::Failed | Status::Stopped)
-                                    && ui.small_button("Gửi lại").clicked()
+                                    && ui.small_button(t!("Send again", "Gửi lại")).clicked()
                                 {
                                     retry = Some(n);
                                 }
-                                if t.status == Status::Queued && ui.small_button("Hủy").clicked()
+                                if t.status == Status::Queued && ui.small_button(t!("Cancel", "Hủy")).clicked()
                                 {
                                     cancel = Some(n);
                                 }
@@ -187,7 +192,7 @@ impl Desktop {
                             }
                             match e.kind.as_str() {
                                 "steer" => {
-                                    messages::user(ui, &format!("Điều chỉnh · {}", e.text), &[])
+                                    messages::user(ui, &tf!("Adjustment · {}", "Điều chỉnh · {}", e.text), &[])
                                 }
                                 "assistant" => messages::assistant(ui, &s.role, &e.text),
                                 "tool" | "running" | "error"
@@ -208,7 +213,7 @@ impl Desktop {
                                 _ if self.pane == Pane::Chat => {}
                                 _ => {
                                     let title = context::truncate(
-                                        e.text.lines().next().unwrap_or("Công cụ"),
+                                        e.text.lines().next().unwrap_or(t!("Tools", "Công cụ")),
                                         60,
                                     );
                                     let color = match e.kind.as_str() {
@@ -243,18 +248,18 @@ impl Desktop {
                                 details.push(format!("{} · {}", t.model, ms(Some(t.elapsed))));
                             }
                             if let Some(u) = t.usage {
-                                details.push(format!("{} token ròng",u.net()));
+                                details.push(tf!("{} net tokens", "{} token ròng",u.net()));
                             }
                             if let Some(percent) = t.context_percent {
-                                details.push(format!("Ngữ cảnh {percent:.1}%"));
+                                details.push(tf!("Context {percent:.1}%", "Ngữ cảnh {percent:.1}%"));
                             }
                             if let Some(cost) = usage::cost_for(s,t,&self.engine.settings.spending) {
-                                let source = if cost.estimated {"Ước tính"} else {"Đã báo"};
+                                let source = if cost.estimated {t!("Estimated", "Ước tính")} else {t!("Reported", "Đã báo")};
                                 details.push(format!("{source} ${:.4}",cost.usd));
                             }
                             if !details.is_empty() {
                                 ui.small(RichText::new(details.join("   ·   ")).color(MUTED))
-                                    .on_hover_text("Số liệu của lượt này. Ngữ cảnh là phần cửa sổ model đã dùng. Xem hạn mức tài khoản trong Usage.");
+                                    .on_hover_text(t!("Numbers for this turn. Context is how much of the model's window is used. See Usage for your account limits.", "Số liệu của lượt này. Ngữ cảnh là phần cửa sổ model đã dùng. Xem hạn mức tài khoản trong Usage."));
                             }
                         }
                     });
@@ -266,15 +271,22 @@ impl Desktop {
                 scroll.inner_rect.center_bottom() - vec2(0., 22.),
                 vec2(34., 34.),
             );
-            let jump =
-                icons::clickable(ui, rect, ui.make_persistent_id("latest"), "Về tin mới nhất");
+            let jump = icons::clickable(
+                ui,
+                rect,
+                ui.make_persistent_id("latest"),
+                t!("Go to latest message", "Về tin mới nhất"),
+            );
             ui.painter().circle_filled(
                 rect.center(),
                 17.,
                 if jump.hovered() { HOVER } else { LINE },
             );
             Icon::ArrowDown.paint(ui, rect.center(), 18., TEXT);
-            if jump.on_hover_text("Về tin mới nhất").clicked() {
+            if jump
+                .on_hover_text(t!("Go to latest message", "Về tin mới nhất"))
+                .clicked()
+            {
                 let mut state = scroll.state;
                 state.offset.y = (scroll.content_size.y - scroll.inner_rect.height()).max(0.);
                 state.store(ui.ctx(), scroll.id);
@@ -298,10 +310,19 @@ impl Desktop {
             let path = &self.engine.sessions[i].cwd;
             self.note(match context::revision(path) {
                 Some(now) if expected == now => {
-                    "Git trùng mốc review. Các phát hiện cũ vẫn còn hiệu lực."
+                    t!(
+                        "Git matches the reviewed state. Earlier findings still apply.",
+                        "Git trùng mốc review. Các phát hiện cũ vẫn còn hiệu lực."
+                    )
                 }
-                Some(_) => "Mã nguồn đã đổi kể từ lượt review này.",
-                None => "Thiếu dữ liệu Git hoặc có tệp chưa theo dõi.",
+                Some(_) => t!(
+                    "The source has changed since this review.",
+                    "Mã nguồn đã đổi kể từ lượt review này."
+                ),
+                None => t!(
+                    "Git data is missing or some files are untracked.",
+                    "Thiếu dữ liệu Git hoặc có tệp chưa theo dõi."
+                ),
             });
         }
     }
@@ -311,24 +332,47 @@ impl Desktop {
             icons::logo(ui, 42.);
             ui.add_space(5.);
             if self.pane == Pane::Trace {
-                ui.label(RichText::new("Chọn phiên để xem hoạt động").font(bold(18.)));
+                ui.label(
+                    RichText::new(t!(
+                        "Choose a session to see its activity",
+                        "Chọn phiên để xem hoạt động"
+                    ))
+                    .font(bold(18.)),
+                );
             } else if let Some(i) = self.engine.selected() {
                 let s = &self.engine.sessions[i];
                 ui.label(
-                    RichText::new(format!("Bắt đầu với {}", s.role.display_name())).font(bold(19.)),
+                    RichText::new(tf!(
+                        "Start with {}",
+                        "Bắt đầu với {}",
+                        s.role.display_name()
+                    ))
+                    .font(bold(19.)),
                 );
                 ui.label(RichText::new(compact(&s.cwd)).color(MUTED));
             } else {
-                ui.label(RichText::new("Bạn muốn làm gì hôm nay?").font(bold(21.)));
+                ui.label(
+                    RichText::new(t!(
+                        "What would you like to do today?",
+                        "Bạn muốn làm gì hôm nay?"
+                    ))
+                    .font(bold(21.)),
+                );
             }
-            if ui.button("Tìm phiên    Ctrl+K").clicked() {
+            if ui
+                .button(t!("Find a session    Ctrl+K", "Tìm phiên    Ctrl+K"))
+                .clicked()
+            {
                 self.show_sidebar(ui.ctx());
                 self.search_focus = true;
             }
         });
     }
     fn stats(&mut self, ui: &mut egui::Ui) {
-        if ui.button("Xuất metrics.json").clicked() {
+        if ui
+            .button(t!("Export metrics.json", "Xuất metrics.json"))
+            .clicked()
+        {
             match self.engine.export() {
                 Ok(file) => self.note(file.display().to_string()),
                 Err(e) => self.error(e),
@@ -359,20 +403,24 @@ impl Desktop {
             .iter()
             .filter_map(|(_, t)| t.usage.map(|u| u.net()))
             .collect();
-        ui.label(format!(
+        ui.label(tf!(
+            "{} finished turns · {} with token data",
             "{} lượt hoàn tất · {} có dữ liệu token",
             turns.len(),
             tokens.len()
         ));
-        ui.label(format!(
+        ui.label(tf!(
+            "Median time to first text  {}",
             "Trung vị đến chữ đầu  {}",
             ms(median(turns.iter().filter_map(|(_, t)| t.first).collect()))
         ));
-        ui.label(format!(
+        ui.label(tf!(
+            "Median time to finish  {}",
             "Trung vị hoàn tất  {}",
             ms(median(turns.iter().map(|(_, t)| t.elapsed).collect()))
         ));
-        ui.label(format!(
+        ui.label(tf!(
+            "Total after cache  {} tokens",
             "Tổng sau cache  {} token",
             tokens.iter().sum::<u64>()
         ));
@@ -389,7 +437,8 @@ impl Desktop {
                         t.effort
                     ),
                 );
-                ui.small(format!(
+                ui.small(tf!(
+                    "{} · ready {} · first text {} · total {}",
                     "{} · sẵn sàng {} · chữ đầu {} · tổng {}",
                     t.transport,
                     ms(t.ready),
@@ -397,7 +446,8 @@ impl Desktop {
                     ms(Some(t.elapsed))
                 ));
                 if let Some(u) = t.usage {
-                    ui.small(format!(
+                    ui.small(tf!(
+                        "In {} · cache {} · out {} · net {}",
                         "Vào {} · cache {} · ra {} · ròng {}",
                         u.input,
                         u.cached,

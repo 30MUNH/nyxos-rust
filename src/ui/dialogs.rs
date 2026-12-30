@@ -2,7 +2,7 @@ use super::*;
 
 pub(super) fn role_label(role: &Role) -> &str {
     if role.is_direct() {
-        "Trực tiếp"
+        t!("Direct", "Trực tiếp")
     } else {
         &role.name
     }
@@ -10,14 +10,14 @@ pub(super) fn role_label(role: &Role) -> &str {
 
 pub(super) fn effort(ui: &mut egui::Ui, role: &mut Role) {
     if role.engine.is_api() {
-        ui.small("Theo model");
+        ui.small(t!("Set by model", "Theo model"));
         return;
     }
     let claude = role.engine == Provider::Claude;
     egui::ComboBox::from_id_salt("effort")
         .width(96.)
         .selected_text(if role.effort.is_empty() {
-            "Mặc định"
+            t!("Default", "Mặc định")
         } else {
             &role.effort
         })
@@ -31,7 +31,11 @@ pub(super) fn effort(ui: &mut egui::Ui, role: &mut Role) {
                 ui.selectable_value(
                     &mut role.effort,
                     e.into(),
-                    if e.is_empty() { "Mặc định" } else { e },
+                    if e.is_empty() {
+                        t!("Default", "Mặc định")
+                    } else {
+                        e
+                    },
                 );
             }
         });
@@ -44,25 +48,32 @@ fn model(ui: &mut egui::Ui, role: &mut Role, cfg: &Settings) -> bool {
         egui::ComboBox::from_id_salt("model")
             .width(166.)
             .selected_text(if role.model.is_empty() {
-                "Mặc định"
+                t!("Default", "Mặc định")
             } else {
                 role.model.as_str()
             })
             .show_ui(ui, |ui| {
                 if !role.engine.is_api() {
-                    ui.selectable_value(&mut role.model, String::new(), "Mặc định CLI");
+                    ui.selectable_value(
+                        &mut role.model,
+                        String::new(),
+                        t!("CLI default", "Mặc định CLI"),
+                    );
                 }
                 for name in models {
                     ui.selectable_value(&mut role.model, name.clone(), name);
                 }
             });
         if role.engine == Provider::Codex {
-            refresh = ui.button("↻").on_hover_text("Lấy model từ Codex").clicked();
+            refresh = ui
+                .button("↻")
+                .on_hover_text(t!("Get models from Codex", "Lấy model từ Codex"))
+                .clicked();
         }
         ui.add(
             egui::TextEdit::singleline(&mut role.model)
                 .desired_width(138.)
-                .hint_text("ID model"),
+                .hint_text(t!("Model ID", "ID model")),
         );
     });
     ui.horizontal_wrapped(|ui| {
@@ -70,12 +81,15 @@ fn model(ui: &mut egui::Ui, role: &mut Role, cfg: &Settings) -> bool {
         effort(ui, role);
         if role.engine.is_api() {
             role.read_only = true;
-            ui.label("Văn bản · Chỉ đọc · Không chạy công cụ");
+            ui.label(t!(
+                "Text · Read-only · No tools",
+                "Văn bản · Chỉ đọc · Không chạy công cụ"
+            ));
         } else if role.name == "cross-reviewer" || cfg.review_only(role.engine) {
             role.read_only = true;
-            ui.label("Chỉ đọc");
+            ui.label(t!("Read-only", "Chỉ đọc"));
         } else {
-            ui.checkbox(&mut role.read_only, "Chỉ đọc");
+            ui.checkbox(&mut role.read_only, t!("Read-only", "Chỉ đọc"));
         }
     });
     role.auto_model = !role.engine.is_api() && role.model.is_empty();
@@ -85,16 +99,22 @@ fn provider(ui: &mut egui::Ui, role: &mut Role, cfg: &Settings, session: bool) {
     ui.horizontal_wrapped(|ui| {
         ui.label("AI");
         if role.engine.is_api() && cfg.api(role.engine).is_none() {
-            ui.colored_label(GOLD, format!("{} đang tắt", role.engine.label()));
+            ui.colored_label(
+                GOLD,
+                tf!("{} is turned off", "{} đang tắt", role.engine.label()),
+            );
         }
         let direct = session && role.is_direct();
         for p in cfg.providers() {
             if ui
                 .selectable_value(&mut role.engine, p, p.label())
                 .on_hover_text(if cfg.review_only(p) {
-                    "Hội thoại và rà soát · chỉ đọc"
+                    t!(
+                        "Chat and review · read-only",
+                        "Hội thoại và rà soát · chỉ đọc"
+                    )
                 } else {
-                    "Theo quyền của agent"
+                    t!("Follows the agent's permissions", "Theo quyền của agent")
                 })
                 .changed()
             {
@@ -141,9 +161,9 @@ impl Desktop {
         let mut open = true;
         let mut chosen = None;
         egui::Window::new(if p.attachment {
-            "Đính kèm"
+            t!("Attach", "Đính kèm")
         } else {
-            "Chọn dự án"
+            t!("Choose project", "Chọn dự án")
         })
         .default_width(540.)
         .collapsible(false)
@@ -158,11 +178,14 @@ impl Desktop {
             });
             ui.add(
                 egui::TextEdit::singleline(&mut p.filter)
-                    .hint_text("Lọc theo tên…")
+                    .hint_text(t!("Filter by name…", "Lọc theo tên…"))
                     .desired_width(f32::INFINITY),
             );
             let Ok(contents) = p.directory.read_dir() else {
-                ui.colored_label(RED, "Không thể đọc thư mục");
+                ui.colored_label(
+                    RED,
+                    t!("The folder could not be read", "Không thể đọc thư mục"),
+                );
                 return;
             };
             let mut entries: Vec<_> = contents
@@ -198,7 +221,11 @@ impl Desktop {
                         }
                     }
                 });
-            if !p.attachment && ui.add(primary("Dùng thư mục này")).clicked() {
+            if !p.attachment
+                && ui
+                    .add(primary(t!("Use this folder", "Dùng thư mục này")))
+                    .clicked()
+            {
                 chosen = Some(p.directory.clone())
             }
         });
@@ -217,7 +244,7 @@ impl Desktop {
     fn new_session(&mut self, ctx: &egui::Context) {
         let mut open = true;
         let mut create = false;
-        egui::Window::new("Phiên mới")
+        egui::Window::new(t!("New session", "Phiên mới"))
             .id("session-new".into())
             .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .resizable(false)
@@ -227,20 +254,20 @@ impl Desktop {
             .show(ctx, |ui| {
                 ui.spacing_mut().item_spacing.y = 11.;
                 ui.label(
-                    RichText::new("Thư mục làm việc")
+                    RichText::new(t!("Working folder", "Thư mục làm việc"))
                         .font(bold(14.))
                         .color(SECONDARY),
                 );
                 ui.horizontal(|ui| {
                     ui.add(
                         egui::TextEdit::singleline(&mut self.path)
-                            .hint_text("Trống để tạo thư mục riêng")
+                            .hint_text(t!("Leave empty to create a separate folder", "Trống để tạo thư mục riêng"))
                             .desired_width(320.),
                     );
-                    if ui.button("Chọn…").clicked() {
+                    if ui.button(t!("Choose…", "Chọn…")).clicked() {
                         self.pick(false);
                     }
-                    if Icon::Close.button(ui, "Bỏ chọn thư mục", false).clicked() {
+                    if Icon::Close.button(ui, t!("Clear folder", "Bỏ chọn thư mục"), false).clicked() {
                         self.path.clear();
                     }
                 });
@@ -255,7 +282,7 @@ impl Desktop {
                                 if ui
                                     .selectable_label(
                                         self.role.name == r.name,
-                                        format!("{}  ·  {}{}", role_label(r), r.engine.label(),if r.private {" · Riêng"} else {""}),
+                                        format!("{}  ·  {}{}", role_label(r), r.engine.label(),if r.private {t!(" · Private", " · Riêng")} else {""}),
                                     )
                                     .clicked()
                                 {
@@ -268,7 +295,7 @@ impl Desktop {
                     self.isolated=false;
                     ui.horizontal_wrapped(|ui|{
                         icons::private_badge(ui);
-                        ui.label(format!("Chỉ đọc · {} · {}",self.role.model,self.role.effort));
+                        ui.label(tf!("Read-only · {} · {}", "Chỉ đọc · {} · {}",self.role.model,self.role.effort));
                     });
                 } else {
                 provider(ui, &mut self.role, &self.engine.settings, true);
@@ -276,7 +303,7 @@ impl Desktop {
                     self.isolated = false;
                 } else {
                     ui.horizontal_wrapped(|ui|{
-                        ui.checkbox(&mut self.isolated,"Worktree riêng từ HEAD").on_hover_text("Tạo khi gửi tin đầu tiên. Các chỉnh sửa chưa commit ở thư mục gốc được giữ tại chỗ.");
+                        ui.checkbox(&mut self.isolated,t!("Separate worktree from HEAD", "Worktree riêng từ HEAD")).on_hover_text(t!("Created when you send the first message. Uncommitted edits stay in the original folder.", "Tạo khi gửi tin đầu tiên. Các chỉnh sửa chưa commit ở thư mục gốc được giữ tại chỗ."));
                     });
                 }
                 if model(ui, &mut self.role, &self.engine.settings) {
@@ -300,10 +327,10 @@ impl Desktop {
                         create = ui
                             .add_enabled(
                                 self.role.valid() && self.picker.is_none() && self.engine.settings.providers().any(|p| p == self.role.engine),
-                                primary("Tạo phiên"),
+                                primary(t!("Create session", "Tạo phiên")),
                             )
                             .clicked();
-                        if ui.button("Hủy").clicked() {
+                        if ui.button(t!("Cancel", "Hủy")).clicked() {
                             self.new = false;
                         }
                     },
@@ -318,7 +345,7 @@ impl Desktop {
     }
     fn team_dialog(&mut self, ctx: &egui::Context) {
         let mut open = true;
-        egui::Window::new("Đội NyxOS")
+        egui::Window::new(t!("NyxOS team", "Đội NyxOS"))
             .default_width(775.)
             .default_pos(egui::pos2(
                 (ctx.screen_rect().width() - 775.).max(0.) * 0.5,
@@ -327,7 +354,7 @@ impl Desktop {
             .open(&mut open)
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    if ui.add(primary("+ Thêm agent")).clicked() {
+                    if ui.add(primary(t!("+ Add agent", "+ Thêm agent"))).clicked() {
                         let mut role = self.engine.settings.roles[0].clone();
                         role.name.clear();
                         role.read_only = true;
@@ -338,15 +365,15 @@ impl Desktop {
                             new: true,
                         });
                     }
-                    if ui.button("Thiết lập đội").clicked() {
+                    if ui.button(t!("Set up team", "Thiết lập đội")).clicked() {
                         self.setup = Some(setup::Setup::new(false));
                         self.team = false;
                     }
-                    if ui.button("Làm mới model").clicked() {
+                    if ui.button(t!("Refresh models", "Làm mới model")).clicked() {
                         self.refresh()
                     }
                     if self.models.is_some() {
-                        ui.small("Đang tải model…");
+                        ui.small(t!("Loading models…", "Đang tải model…"));
                     }
                 });
                 let mut start = None;
@@ -366,7 +393,7 @@ impl Desktop {
                                     }
                                     ui.colored_label(ACCENT, role.engine.label());
                                     ui.label(if role.name == DIRECT {
-                                        "Mặc định"
+                                        t!("Default", "Mặc định")
                                     } else {
                                         &self.engine.settings.rooms[role.room]
                                     });
@@ -375,7 +402,7 @@ impl Desktop {
                                         |ui| {
                                             if role.private {
                                                 icons::private_badge(ui);
-                                            } else if ui.button("Sửa").clicked() {
+                                            } else if ui.button(t!("Edit", "Sửa")).clicked() {
                                                 self.editor = Some(Editor {
                                                     role: role.clone(),
                                                     new: false,
@@ -383,12 +410,12 @@ impl Desktop {
                                                 });
                                             }
                                             let rights = if role.read_only {
-                                                "Đọc"
+                                                t!("Read", "Đọc")
                                             } else {
                                                 "Workspace"
                                             };
                                             let mode = if role.model.is_empty() {
-                                                "Auto"
+                                                t!("Auto", "Tự động")
                                             } else {
                                                 &role.model
                                             };
@@ -420,13 +447,16 @@ impl Desktop {
             return;
         }
         let mut saved = false;
-        egui::Window::new("Cấu hình agent")
+        egui::Window::new(t!("Configure agent", "Cấu hình agent"))
             .id("role-edit".into())
             .open(&mut open)
             .default_width(470.)
             .show(ctx, |ui| {
                 if ed.new {
-                    ui.add(egui::TextEdit::singleline(&mut ed.role.name).hint_text("Tên agent"));
+                    ui.add(
+                        egui::TextEdit::singleline(&mut ed.role.name)
+                            .hint_text(t!("Agent name", "Tên agent")),
+                    );
                 } else {
                     ui.heading(role_label(&ed.role));
                 }
@@ -442,10 +472,13 @@ impl Desktop {
                     ui.horizontal(|ui| {
                         ui.add(
                             egui::TextEdit::singleline(&mut self.import_path)
-                                .hint_text("Đường dẫn tệp vai trò .md")
+                                .hint_text(t!(
+                                    "Path to a .md role file",
+                                    "Đường dẫn tệp vai trò .md"
+                                ))
                                 .desired_width(300.),
                         );
-                        if ui.button("Đọc chỉ dẫn").clicked() {
+                        if ui.button(t!("Read instructions", "Đọc chỉ dẫn")).clicked() {
                             let file = PathBuf::from(self.import_path.trim());
                             match context::role_instructions(&file) {
                                 Ok(text) => {
@@ -463,14 +496,14 @@ impl Desktop {
                             }
                         }
                     });
-                    egui::ComboBox::from_label("Phòng")
+                    egui::ComboBox::from_label(t!("Room", "Phòng"))
                         .selected_text(&self.engine.settings.rooms[ed.role.room])
                         .show_ui(ui, |ui| {
                             for (i, name) in self.engine.settings.rooms.iter().enumerate() {
                                 ui.selectable_value(&mut ed.role.room, i, name);
                             }
                         });
-                    ui.label("Chỉ dẫn");
+                    ui.label(t!("Instructions", "Chỉ dẫn"));
                     ui.add(
                         egui::TextEdit::multiline(&mut ed.role.instructions)
                             .desired_width(f32::INFINITY)
@@ -486,9 +519,9 @@ impl Desktop {
                                 .providers()
                                 .any(|p| p == ed.role.engine),
                         primary(if ed.session.is_some() {
-                            "Áp dụng cho phiên"
+                            t!("Apply to session", "Áp dụng cho phiên")
                         } else {
-                            "Lưu cho phiên mới"
+                            t!("Save for new sessions", "Lưu cho phiên mới")
                         }),
                     )
                     .clicked();
@@ -520,7 +553,7 @@ impl Desktop {
             Deny,
         }
         let mut decision = None;
-        egui::Window::new(format!("Chờ duyệt ({})", self.engine.pending.len()))
+        egui::Window::new(tf!("Needs approval ({})", "Chờ duyệt ({})", self.engine.pending.len()))
             .id("approval".into())
             .default_width(490.)
             .anchor(egui::Align2::RIGHT_TOP, [-14., 57.])
@@ -557,47 +590,46 @@ impl Desktop {
                                     p.isolate = false;
                                     ui.horizontal(|ui| {
                                         icons::private_badge(ui);
-                                        ui.label("Chỉ trả tóm tắt");
+                                        ui.label(t!("Returns a summary only", "Chỉ trả tóm tắt"));
                                     });
                                 } else if delegate {
                                     ui.checkbox(
                                         &mut p.isolate,
-                                        "Chạy trong Git worktree riêng từ HEAD",
+                                        t!("Run in a separate Git worktree from HEAD", "Chạy trong Git worktree riêng từ HEAD"),
                                     );
                                 }
                                 if p.request.method == "item/tool/requestUserInput" {
                                     ui.add(
                                         egui::TextEdit::multiline(&mut p.answer)
-                                            .hint_text("Một câu trả lời mỗi dòng"),
+                                            .hint_text(t!("One answer per line", "Một câu trả lời mỗi dòng")),
                                     );
                                 }
                                 ui.horizontal_wrapped(|ui| {
                                     let label = if delegate {
-                                        "Giao việc"
+                                        t!("Delegate", "Giao việc")
                                     } else {
-                                        "Cho phép một lần"
+                                        t!("Allow once", "Cho phép một lần")
                                     };
                                     if ui.add(primary(label)).clicked() {
                                         decision = Some((n, Decision::Allow));
                                     }
                                     if delegate
                                         && ui
-                                            .add_enabled(!p.isolate, egui::Button::new("Tự xử lý"))
+                                            .add_enabled(!p.isolate, egui::Button::new(t!("Handle it yourself", "Tự xử lý")))
                                             .on_disabled_hover_text(
-                                                "Bỏ chọn worktree riêng để làm trong phiên chính",
+                                                t!("Clear the separate worktree to work in the main session", "Bỏ chọn worktree riêng để làm trong phiên chính"),
                                             )
                                             .on_hover_text(
-                                                "Yêu cầu phiên chính tự làm trong thư mục hiện tại",
+                                                t!("Ask the main session to do this in the current folder", "Yêu cầu phiên chính tự làm trong thư mục hiện tại"),
                                             )
                                             .clicked()
                                     {
                                         decision = Some((n, Decision::Direct));
                                     }
-                                    if ui.button("Từ chối").clicked() {
+                                    if ui.button(t!("Reject", "Từ chối")).clicked() {
                                         decision = Some((n, Decision::Deny));
                                     }
-                                    ui.weak(format!(
-                                        "Còn {} s",
+                                    ui.weak(tf!("{} s left", "Còn {} s",
                                         600u64.saturating_sub(p.since.elapsed().as_secs())
                                     ));
                                 });
@@ -620,24 +652,27 @@ impl Desktop {
     pub(super) fn dialogs(&mut self, ctx: &egui::Context) {
         if self.settings {
             let mut open = true;
-            egui::Window::new("Cài đặt")
+            egui::Window::new(t!("Settings", "Cài đặt"))
                 .open(&mut open)
                 .show(ctx, |ui| {
+                    if ui.horizontal(|ui| language(ui, &mut self.engine.settings)).inner {
+                        self.engine.save_config();
+                    }
                     let cfg = &mut self.engine.settings;
                     ui.horizontal(|ui|{
-                        ui.selectable_value(&mut cfg.lighting,Lighting::Auto,"Giờ thật");
-                        ui.selectable_value(&mut cfg.lighting,Lighting::Day,"Ban ngày");
-                        ui.selectable_value(&mut cfg.lighting,Lighting::Night,"Ban đêm");
+                        ui.selectable_value(&mut cfg.lighting,Lighting::Auto,t!("Real time", "Giờ thật"));
+                        ui.selectable_value(&mut cfg.lighting,Lighting::Day,t!("Day", "Ban ngày"));
+                        ui.selectable_value(&mut cfg.lighting,Lighting::Night,t!("Night", "Ban đêm"));
                     });
-                    ui.checkbox(&mut cfg.reduced_motion, "Giảm chuyển động");
-                    ui.checkbox(&mut cfg.notifications,"Thông báo desktop khi cửa sổ ở nền");
-                    ui.checkbox(&mut self.office.labels,"Tên phòng và agent");
-                    ui.small("Kéo trái để xoay, kéo phải hoặc Shift + kéo để di chuyển. Cuộn để zoom, nhấp đúp vào phòng để phóng gần.");
-                    ui.small("WASD · Di chuyển     Q/E · Xoay     1–9 · Phòng     Home · Toàn cảnh");
-                    ui.checkbox(&mut cfg.memory, "Nhắc kinh nghiệm dự án khi gửi");
-                    ui.small("Chỉ tổng hợp số lượt và nhóm lỗi theo vai trò trong 30 ngày.");
+                    ui.checkbox(&mut cfg.reduced_motion, t!("Reduce motion", "Giảm chuyển động"));
+                    ui.checkbox(&mut cfg.notifications,t!("Desktop notifications when the window is in the background", "Thông báo desktop khi cửa sổ ở nền"));
+                    ui.checkbox(&mut self.office.labels,t!("Room and agent names", "Tên phòng và agent"));
+                    ui.small(t!("Left-drag to rotate, right-drag or Shift + drag to move. Scroll to zoom, double-click a room to go closer.", "Kéo trái để xoay, kéo phải hoặc Shift + kéo để di chuyển. Cuộn để zoom, nhấp đúp vào phòng để phóng gần."));
+                    ui.small(t!("WASD · Move     Q/E · Rotate     1–9 · Rooms     Home · Overview", "WASD · Di chuyển     Q/E · Xoay     1–9 · Phòng     Home · Toàn cảnh"));
+                    ui.checkbox(&mut cfg.memory, t!("Add project experience when sending", "Nhắc kinh nghiệm dự án khi gửi"));
+                    ui.small(t!("Only counts turns and error groups by role over 30 days.", "Chỉ tổng hợp số lượt và nhóm lỗi theo vai trò trong 30 ngày."));
                     ui.separator();
-                    ui.label("Phòng làm việc · tối đa hai VIP");
+                    ui.label(t!("Rooms · up to two VIP", "Phòng làm việc · tối đa hai VIP"));
                     for (index, name) in cfg.rooms.iter_mut().enumerate() {
                         ui.horizontal(|ui| {
                             ui.add(egui::TextEdit::singleline(name).char_limit(28));
@@ -659,7 +694,7 @@ impl Desktop {
                             }
                         });
                     }
-                    if ui.add(primary("Lưu")).clicked() {
+                    if ui.add(primary(t!("Save", "Lưu"))).clicked() {
                         self.engine.save_config();
                         self.settings = false;
                     }
@@ -681,7 +716,7 @@ impl Desktop {
             let mut open = true;
             let mut save = false;
             let mut cancel = false;
-            egui::Window::new("Đổi tên phiên")
+            egui::Window::new(t!("Rename session", "Đổi tên phiên"))
                 .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
                 .default_width(380.)
                 .resizable(false)
@@ -692,7 +727,7 @@ impl Desktop {
                         .id_salt(("rename", rename.index))
                         .desired_width(f32::INFINITY)
                         .margin(egui::Margin::symmetric(10, 8))
-                        .hint_text("Tên phiên")
+                        .hint_text(t!("Session name", "Tên phiên"))
                         .char_limit(90)
                         .show(ui);
                     if rename.focus {
@@ -714,8 +749,8 @@ impl Desktop {
                         egui::vec2(ui.available_width(), 32.),
                         egui::Layout::right_to_left(egui::Align::Center),
                         |ui| {
-                            save |= ui.add_enabled(valid, primary("Lưu")).clicked();
-                            cancel = ui.button("Hủy").clicked();
+                            save |= ui.add_enabled(valid, primary(t!("Save", "Lưu"))).clicked();
+                            cancel = ui.button(t!("Cancel", "Hủy")).clicked();
                         },
                     );
                 });
@@ -729,7 +764,7 @@ impl Desktop {
         self.approvals(ctx);
         if let Some(e) = self.engine.errors.first() {
             let mut open = true;
-            egui::Window::new("Thông báo")
+            egui::Window::new(t!("Notice", "Thông báo"))
                 .open(&mut open)
                 .collapsible(false)
                 .show(ctx, |ui| {

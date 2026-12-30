@@ -26,22 +26,29 @@ impl Desktop {
                         let hint = if self.view == View::Split
                             && ctx.screen_rect().width() < MIN_SPLIT + MIN_SIDEBAR
                         {
-                            "Mở thanh bên và thoát chia đôi  ·  Ctrl+B"
+                            t!(
+                                "Open sidebar and leave split view  ·  Ctrl+B",
+                                "Mở thanh bên và thoát chia đôi  ·  Ctrl+B"
+                            )
                         } else {
-                            "Mở thanh bên  ·  Ctrl+B"
+                            t!("Open sidebar  ·  Ctrl+B", "Mở thanh bên  ·  Ctrl+B")
                         };
                         if Icon::Panel.button(ui, hint, false).clicked() {
                             self.show_sidebar(ctx);
                         }
                         if Icon::Compose
-                            .button(ui, "Phiên mới  ·  Ctrl+Shift+O", false)
+                            .button(
+                                ui,
+                                t!("New session  ·  Ctrl+Shift+O", "Phiên mới  ·  Ctrl+Shift+O"),
+                                false,
+                            )
                             .clicked()
                         {
                             self.begin(DIRECT);
                         }
                         if ui.available_width() > 540.
                             && Icon::Labels
-                                .button(ui, "Điều hành  ·  Ctrl+J", false)
+                                .button(ui, t!("Manage  ·  Ctrl+J", "Điều hành  ·  Ctrl+J"), false)
                                 .clicked()
                         {
                             self.desk.page = Some(Page::Board);
@@ -68,9 +75,9 @@ impl Desktop {
     fn header_actions(&mut self, ui: &mut egui::Ui, wide: bool) {
         if self.view != View::Office {
             let label = if self.pane == Pane::Chat {
-                "Đóng chat"
+                t!("Close chat", "Đóng chat")
             } else {
-                "Đóng bảng"
+                t!("Close panel", "Đóng bảng")
             };
             if close_button(ui, label, wide && self.open_logs.is_empty()) {
                 self.view = View::Office;
@@ -93,7 +100,7 @@ impl Desktop {
         if count > 0
             && ui.available_width() > 85.
             && ui
-                .button(RichText::new(format!("Xử lý {count}")).color(GOLD))
+                .button(RichText::new(tf!("Handle {count}", "Xử lý {count}")).color(GOLD))
                 .clicked()
         {
             self.desk.page = Some(Page::Activity);
@@ -103,7 +110,11 @@ impl Desktop {
         }
         if ui.available_width() > 168.
             && Icon::Pin
-                .button(ui, "Cửa sổ Mini · Ctrl+Shift+M", false)
+                .button(
+                    ui,
+                    t!("Mini window · Ctrl+Shift+M", "Cửa sổ Mini · Ctrl+Shift+M"),
+                    false,
+                )
                 .clicked()
         {
             self.toggle_mini(ui.ctx());
@@ -113,13 +124,16 @@ impl Desktop {
         } else if ui.available_width() >= 32. {
             if self.pane == Pane::Chat {
                 if Icon::Activity
-                    .button(ui, "Hoạt động của phiên", false)
+                    .button(ui, t!("Session activity", "Hoạt động của phiên"), false)
                     .clicked()
                 {
                     self.open_pane(Pane::Trace);
                 }
                 self.session_title(ui);
-            } else if Icon::Chat.button(ui, "Trở lại chat", false).clicked() {
+            } else if Icon::Chat
+                .button(ui, t!("Back to chat", "Trở lại chat"), false)
+                .clicked()
+            {
                 self.open_pane(Pane::Chat);
             }
         }
@@ -135,30 +149,44 @@ impl Desktop {
             Pane::Chat => (
                 Icon::Chat,
                 "Chat",
-                "Xem văn phòng và chat cạnh nhau",
-                "Chỉ hiện chat",
+                t!(
+                    "Show the office and chat side by side",
+                    "Xem văn phòng và chat cạnh nhau"
+                ),
+                t!("Show only chat", "Chỉ hiện chat"),
             ),
             Pane::Trace => (
                 Icon::Activity,
-                "Hoạt động",
-                "Xem hoạt động cạnh văn phòng",
-                "Chỉ hiện hoạt động",
+                t!("Activity", "Hoạt động"),
+                t!(
+                    "Show activity beside the office",
+                    "Xem hoạt động cạnh văn phòng"
+                ),
+                t!("Show only activity", "Chỉ hiện hoạt động"),
             ),
             Pane::Stats => (
                 Icon::Chart,
-                "Đo lường",
-                "Xem số liệu cạnh văn phòng",
-                "Chỉ hiện số liệu",
+                t!("Metrics", "Đo lường"),
+                t!(
+                    "Show metrics beside the office",
+                    "Xem số liệu cạnh văn phòng"
+                ),
+                t!("Show only metrics", "Chỉ hiện số liệu"),
             ),
         };
         let tabs = [
             (
                 View::Office,
                 Icon::Office,
-                "Văn phòng",
-                "Chỉ hiện văn phòng",
+                t!("Office", "Văn phòng"),
+                t!("Show only the office", "Chỉ hiện văn phòng"),
             ),
-            (View::Split, Icon::Split, "Chia đôi", split_hint),
+            (
+                View::Split,
+                Icon::Split,
+                t!("Split", "Chia đôi"),
+                split_hint,
+            ),
             (View::Expanded, icon, label, expand_hint),
         ];
         let compact = ui.available_width() < 450.;
@@ -180,7 +208,10 @@ impl Desktop {
                         .inner;
                     if response
                         .on_hover_text(hint)
-                        .on_disabled_hover_text("Mở rộng cửa sổ hoặc giảm thu phóng để chia đôi")
+                        .on_disabled_hover_text(t!(
+                            "Widen the window or zoom out to split",
+                            "Mở rộng cửa sổ hoặc giảm thu phóng để chia đôi"
+                        ))
                         .clicked()
                         && !selected
                     {
@@ -197,7 +228,10 @@ impl Desktop {
         let waiting = self.engine.pending.len();
         let bell = Icon::Bell.button(
             ui,
-            &format!("{waiting} yêu cầu chờ duyệt"),
+            &tf!(
+                "{waiting} requests need approval",
+                "{waiting} yêu cầu chờ duyệt"
+            ),
             self.approval_open && waiting > 0,
         );
         if waiting > 0 {
@@ -206,7 +240,7 @@ impl Desktop {
         }
         if bell.clicked() {
             if waiting == 0 {
-                self.note("Chưa có yêu cầu chờ duyệt");
+                self.note(t!("No requests need approval", "Chưa có yêu cầu chờ duyệt"));
             } else {
                 self.approval_open = !self.approval_open;
             }
@@ -224,12 +258,12 @@ impl Desktop {
         let current = self.engine.selected();
         let title = current
             .map(|i| self.engine.sessions[i].display())
-            .unwrap_or("Phiên mới");
+            .unwrap_or(t!("New session", "Phiên mới"));
         let font = bold(if width < 180. { 14. } else { 16. });
         let title_rect = icons::text_line(ui, rect, title, font, TEXT);
         if let Some(i) = current
             && icons::clickable(ui, title_rect, id, title)
-                .on_hover_text(format!("{title}\nĐổi tên  ·  F2"))
+                .on_hover_text(tf!("{title}\nRename  ·  F2", "{title}\nĐổi tên  ·  F2"))
                 .clicked()
         {
             self.rename = Some(Rename::new(i, &self.engine.sessions[i]));
@@ -345,6 +379,9 @@ fn close_button(ui: &mut egui::Ui, label: &str, wide: bool) -> bool {
         );
     }
     response
-        .on_hover_text("Về văn phòng và giữ bản nháp của phiên")
+        .on_hover_text(t!(
+            "Back to the office, keeping this session's draft",
+            "Về văn phòng và giữ bản nháp của phiên"
+        ))
         .clicked()
 }

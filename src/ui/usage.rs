@@ -80,9 +80,14 @@ fn reset_time(at: Option<i64>, now: i64) -> String {
     };
     let secs = t.timestamp() - now;
     if secs <= 0 {
-        return "Đến kỳ đặt lại · cần làm mới".into();
+        return t!(
+            "Reset is due · refresh needed",
+            "Đến kỳ đặt lại · cần làm mới"
+        )
+        .into();
     }
-    format!(
+    tf!(
+        "{} · {}h {:02}m left",
         "{} · còn {}h {:02}m",
         t.with_timezone(&Local).format("%d/%m %H:%M"),
         secs / 3600,
@@ -147,8 +152,8 @@ impl Monitor {
     }
     fn budgets(&self, cfg: &Spending) -> [(&'static str, f64, f64); 2] {
         [
-            ("Ngày", self.daily.amount(), cfg.daily),
-            ("Tháng", self.monthly.amount(), cfg.monthly),
+            (t!("Daily", "Ngày"), self.daily.amount(), cfg.daily),
+            (t!("Monthly", "Tháng"), self.monthly.amount(), cfg.monthly),
         ]
     }
     fn warnings(&self, e: &Engine) -> BTreeMap<String, u8> {
@@ -167,7 +172,10 @@ impl Monitor {
         }
         for (title, amount, max) in self.budgets(&e.settings.spending) {
             if max > 0. && warning(amount / max * 100.) > 0 {
-                alerts.insert(format!("Ngân sách · {title}"), warning(amount / max * 100.));
+                alerts.insert(
+                    tf!("Budget · {title}", "Ngân sách · {title}"),
+                    warning(amount / max * 100.),
+                );
             }
         }
         alerts
@@ -184,7 +192,8 @@ impl Monitor {
         for provider in providers {
             if let Some(w) = e.meters.get(provider).and_then(|m| m.peak(now)) {
                 if warning(w.used) > 0 {
-                    result.push(format!(
+                    result.push(tf!(
+                        "{provider} · {} {:.0}% used · {}",
                         "{provider} · {} đã dùng {:.0}% · {}",
                         w.name,
                         w.used,
@@ -192,12 +201,16 @@ impl Monitor {
                     ));
                 }
             } else if matches!(provider, "Claude" | "Codex") {
-                result.push(format!("{provider} · chưa có số liệu hạn mức mới"));
+                result.push(tf!(
+                    "{provider} · no recent limit data",
+                    "{provider} · chưa có số liệu hạn mức mới"
+                ));
             }
         }
         for (label, used, cap) in self.budgets(&e.settings.spending) {
             if cap > 0. && used >= cap * 0.7 {
-                result.push(format!(
+                result.push(tf!(
+                    "{label} budget · ${used:.3} / ${cap:.2} counted",
                     "Ngân sách {label} · đã tính ${used:.3} / ${cap:.2}"
                 ));
             }
@@ -238,7 +251,7 @@ impl Desktop {
         let new = alerts
             .iter()
             .filter(|(k, v)| self.usage.alerts.get(*k).is_none_or(|old| old < *v))
-            .map(|(name, value)| format!("{name} đạt {value}%"))
+            .map(|(name, value)| tf!("{name} at {value}%", "{name} đạt {value}%"))
             .collect::<Vec<_>>();
         self.usage.alerts = alerts;
         if !new.is_empty() {
@@ -266,14 +279,17 @@ impl Desktop {
         for (period, used, cap) in self.usage.budgets(&self.engine.settings.spending) {
             if cap > 0. {
                 peak = peak.max(used / cap * 100.);
-                tooltip.push(format!("Ngân sách {period} · ${used:.3} / ${cap:.2}"));
+                tooltip.push(tf!(
+                    "{period} budget · ${used:.3} / ${cap:.2}",
+                    "Ngân sách {period} · ${used:.3} / ${cap:.2}"
+                ));
             }
         }
         let text = if labels.is_empty() || ui.available_width() < 300. {
             if peak >= 70. {
-                format!("Usage {:.0}%", peak)
+                tf!("Usage {:.0}%", "Hạn mức {:.0}%", peak)
             } else {
-                "Usage".into()
+                t!("Usage", "Hạn mức").into()
             }
         } else {
             context::truncate(&labels.join("  ·  "), 42)
@@ -281,7 +297,8 @@ impl Desktop {
         let tint = if peak >= 70. { color(peak) } else { SECONDARY };
         if ui
             .add(egui::Button::new(RichText::new(text).color(tint)).truncate())
-            .on_hover_text(format!(
+            .on_hover_text(tf!(
+                "Highest limit used per AI · Costs and budgets\n{}",
                 "Hạn mức đã dùng cao nhất mỗi AI · Chi phí và ngân sách\n{}",
                 tooltip.join("\n")
             ))
@@ -296,8 +313,8 @@ impl Desktop {
         ui.ctx()
             .request_repaint_after(std::time::Duration::from_secs(30));
         egui::ScrollArea::vertical().show(ui, |ui| {
-            ui.heading("Hạn mức tài khoản");
-            ui.small("Nhận cập nhật trong lúc chạy. Làm mới để hỏi trực tiếp CLI hoặc dịch vụ.");
+            ui.heading(t!("Account limits", "Hạn mức tài khoản"));
+            ui.small(t!("Updates arrive while agents run. Refresh to ask the CLI or service directly.", "Nhận cập nhật trong lúc chạy. Làm mới để hỏi trực tiếp CLI hoặc dịch vụ."));
             for provider in self.engine.settings.providers() {
                 ui.separator();
                 if self.usage.account_row(ui, &self.engine, provider, now) {
@@ -311,9 +328,9 @@ impl Desktop {
                 }
             }
             ui.add_space(16.);
-            ui.heading("Chi phí trong NyxOS");
+            ui.heading(t!("Costs in NyxOS", "Chi phí trong NyxOS"));
             ui.small(
-                "USD theo ngày gửi tại máy. ≈ gồm ước tính, có thể bao gồm lượt dùng gói thuê bao.",
+                t!("USD by the local date sent. ≈ includes estimates and may include turns covered by a subscription.", "USD theo ngày gửi tại máy. ≈ gồm ước tính, có thể bao gồm lượt dùng gói thuê bao."),
             );
             if self.usage.spending_ui(ui, &mut self.engine.settings) {
                 self.engine.stats_revision += 1;
@@ -321,7 +338,7 @@ impl Desktop {
                 ui.ctx().request_repaint();
             }
             ui.add_space(14.);
-            ui.heading("Hiệu quả công việc");
+            ui.heading(t!("Work efficiency", "Hiệu quả công việc"));
             self.usage.report(ui, &self.engine);
         });
     }
@@ -349,35 +366,45 @@ impl Monitor {
         let mut refresh = false;
         ui.horizontal_wrapped(|ui| {
             ui.strong(label);
-            ui.small(format!("{active} đang chạy"));
+            ui.small(tf!("{active} running", "{active} đang chạy"));
             if let Some(t) = self.today.get(label) {
-                ui.label(format!(
+                ui.label(tf!(
+                    "Today · {} net tokens · {}",
                     "Hôm nay · {} token ròng · {}",
                     t.net_label(),
                     t.money()
                 ));
                 if t.elapsed > 0 && t.measured == t.count {
                     let rate = t.output as f64 * 1000. / t.elapsed as f64;
-                    ui.small(format!("{rate:.1} token ra/s"))
-                        .on_hover_text("Trung bình cả lượt, gồm thời gian chờ công cụ");
+                    ui.small(tf!("{rate:.1} output tokens/s", "{rate:.1} token ra/s"))
+                        .on_hover_text(t!(
+                            "Average over the whole turn, including time waiting for tools",
+                            "Trung bình cả lượt, gồm thời gian chờ công cụ"
+                        ));
                 }
             }
             if self.request.as_ref().is_some_and(|(p, _)| *p == provider) {
                 ui.spinner();
             } else if refreshable {
                 refresh = ui
-                    .add_enabled(self.request.is_none(), egui::Button::new("Làm mới"))
+                    .add_enabled(
+                        self.request.is_none(),
+                        egui::Button::new(t!("Refresh", "Làm mới")),
+                    )
                     .clicked();
             }
         });
         if let Some(snapshot) = engine.meters.get(label) {
             let age = (now - snapshot.at).max(0) / 60;
             let stale = if age >= 15 {
-                " · cần làm mới"
+                t!(" · refresh needed", " · cần làm mới")
             } else {
                 ""
             };
-            ui.small(format!("Cập nhật {age} phút trước{stale}"));
+            ui.small(tf!(
+                "Updated {age} minutes ago{stale}",
+                "Cập nhật {age} phút trước{stale}"
+            ));
             for w in &snapshot.windows {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(&w.name);
@@ -392,21 +419,21 @@ impl Monitor {
                         ui.small(reset_time(w.reset, now));
                     }
                     if now - w.at >= 900 {
-                        ui.weak("Đã cũ");
+                        ui.weak(t!("Out of date", "Đã cũ"));
                     }
                 });
             }
             for credit in &snapshot.credits {
                 if now - snapshot.credits_at >= 900 {
-                    ui.weak(format!("{credit} · đã cũ"));
+                    ui.weak(tf!("{credit} · out of date", "{credit} · đã cũ"));
                 } else {
                     ui.label(credit);
                 }
             }
         } else if refreshable {
-            ui.small("Chưa nhận hạn mức");
+            ui.small(t!("No limits received yet", "Chưa nhận hạn mức"));
         } else if !self.today.contains_key(label) {
-            ui.small("Chưa có số liệu trong ngày");
+            ui.small(t!("No data today", "Chưa có số liệu trong ngày"));
         }
         refresh
     }
@@ -415,20 +442,28 @@ impl Monitor {
         let mut changed = false;
         let cfg = &mut settings.spending;
         for (label, total, limit) in [
-            ("Ngày", &self.daily, &mut cfg.daily),
-            ("Tháng", &self.monthly, &mut cfg.monthly),
+            (t!("Daily", "Ngày"), &self.daily, &mut cfg.daily),
+            (t!("Monthly", "Tháng"), &self.monthly, &mut cfg.monthly),
         ] {
             ui.horizontal_wrapped(|ui| {
                 ui.strong(label);
                 if total.priced == 0 {
-                    ui.weak(format!("Chưa có chi phí · {} lượt", total.count));
+                    ui.weak(tf!(
+                        "No costs yet · {} turns",
+                        "Chưa có chi phí · {} lượt",
+                        total.count
+                    ));
                 } else {
-                    ui.label(format!(
+                    ui.label(tf!(
+                        "Reported ${:.4} · Estimated ${:.4} · {}/{} turns",
                         "Đã báo ${:.4} · Ước tính ${:.4} · {}/{} lượt",
-                        total.reported, total.estimated, total.priced, total.count
+                        total.reported,
+                        total.estimated,
+                        total.priced,
+                        total.count
                     ));
                 }
-                ui.label("Ngân sách");
+                ui.label(t!("Budget", "Ngân sách"));
                 let input = ui.add(
                     egui::DragValue::new(limit)
                         .prefix("$")
@@ -444,9 +479,12 @@ impl Monitor {
                 }
             });
         }
-        ui.small("Đặt 0 để tắt ngân sách. Cảnh báo ở 70%, 85%, 95% và 100% trên các lượt có giá.");
+        ui.small(t!("Set 0 to turn a budget off. Alerts appear at 70%, 85%, 95% and 100% of turns with a price.", "Đặt 0 để tắt ngân sách. Cảnh báo ở 70%, 85%, 95% và 100% trên các lượt có giá."));
         ui.collapsing(
-            "Đơn giá ước tính theo model · USD / triệu token",
+            t!(
+                "Estimated prices by model · USD / million tokens",
+                "Đơn giá ước tính theo model · USD / triệu token"
+            ),
             |ui| {
                 let mut options = Provider::BUILTINS.to_vec();
                 for provider in settings
@@ -473,14 +511,18 @@ impl Monitor {
                         .add(
                             egui::TextEdit::singleline(&mut self.model)
                                 .desired_width(185.)
-                                .hint_text("ID model"),
+                                .hint_text(t!("Model ID", "ID model")),
                         )
                         .changed();
                     let key = format!("{}/{}", self.provider.label(), self.model.trim());
                     if edited || previous != self.provider {
                         self.rates = cfg.prices.get(&key).copied().unwrap_or_default();
                     }
-                    for (value, label) in self.rates.iter_mut().zip(["Vào", "Cache", "Ra"]) {
+                    for (value, label) in
+                        self.rates
+                            .iter_mut()
+                            .zip([t!("Input", "Vào"), "Cache", t!("Output", "Ra")])
+                    {
                         ui.label(label);
                         ui.add(
                             egui::DragValue::new(value)
@@ -490,13 +532,18 @@ impl Monitor {
                         );
                     }
                     if ui
-                        .add_enabled(api_model_id(self.model.trim()), primary("Lưu giá"))
+                        .add_enabled(
+                            api_model_id(self.model.trim()),
+                            primary(t!("Save price", "Lưu giá")),
+                        )
                         .clicked()
                     {
                         cfg.prices.insert(key.clone(), self.rates);
                         changed = true;
                     }
-                    if cfg.prices.contains_key(&key) && ui.button("Xóa giá").clicked() {
+                    if cfg.prices.contains_key(&key)
+                        && ui.button(t!("Delete price", "Xóa giá")).clicked()
+                    {
                         cfg.prices.remove(&key);
                         changed = true;
                     }
@@ -513,11 +560,11 @@ impl Monitor {
         ui.horizontal_wrapped(|ui| {
             for (n, label) in [
                 "Agent",
-                "Phiên",
-                "Dự án",
-                "Quy trình",
+                t!("Session", "Phiên"),
+                t!("Project", "Dự án"),
+                t!("Workflow", "Quy trình"),
                 "Model",
-                "Nhà cung cấp",
+                t!("Provider", "Nhà cung cấp"),
             ]
             .iter()
             .enumerate()
@@ -526,7 +573,14 @@ impl Monitor {
             }
         });
         ui.horizontal_wrapped(|ui| {
-            for (n, label) in ["Tất cả", "Hôm nay", "Tháng này"].iter().enumerate() {
+            for (n, label) in [
+                t!("All", "Tất cả"),
+                t!("Today", "Hôm nay"),
+                t!("This month", "Tháng này"),
+            ]
+            .iter()
+            .enumerate()
+            {
                 ui.selectable_value(&mut self.period, n, *label);
             }
         });
@@ -580,24 +634,27 @@ impl Monitor {
             }
         }
         if self.groups.is_empty() {
-            ui.weak("Chưa có lượt hoàn tất trong khoảng này.");
+            ui.weak(t!(
+                "No finished turns in this period.",
+                "Chưa có lượt hoàn tất trong khoảng này."
+            ));
             return;
         }
-        ui.small("Đạt = hoàn tất và vượt kiểm thử bắt buộc. Chi phí / lượt đạt gồm cả lần thử thất bại, chỉ hiện khi đủ dữ liệu.");
+        ui.small(t!("Passed = finished and passed any required test. Cost per passed turn includes failed attempts and only appears when all data is available.", "Đạt = hoàn tất và vượt kiểm thử bắt buộc. Chi phí / lượt đạt gồm cả lần thử thất bại, chỉ hiện khi đủ dữ liệu."));
         const PAGE_SIZE: usize = 50;
         let pages = self.groups.len().div_ceil(PAGE_SIZE);
         self.page = self.page.min(pages - 1);
         if pages > 1 {
             ui.horizontal(|ui| {
                 if ui
-                    .add_enabled(self.page > 0, egui::Button::new("Trước"))
+                    .add_enabled(self.page > 0, egui::Button::new(t!("Previous", "Trước")))
                     .clicked()
                 {
                     self.page -= 1;
                 }
                 ui.label(format!("{} / {pages}", self.page + 1));
                 if ui
-                    .add_enabled(self.page + 1 < pages, egui::Button::new("Sau"))
+                    .add_enabled(self.page + 1 < pages, egui::Button::new(t!("Next", "Sau")))
                     .clicked()
                 {
                     self.page += 1;
@@ -610,14 +667,14 @@ impl Monitor {
                 .spacing([18., 8.])
                 .show(ui, |ui| {
                     for title in [
-                        "Nhóm",
-                        "Đạt / lượt",
-                        "Token ròng",
-                        "Đã báo",
-                        "Ước tính",
-                        "Có giá",
-                        "USD / đạt",
-                        "Tổng giây",
+                        t!("Group", "Nhóm"),
+                        t!("Passed / turns", "Đạt / lượt"),
+                        t!("Net tokens", "Token ròng"),
+                        t!("Reported", "Đã báo"),
+                        t!("Estimated", "Ước tính"),
+                        t!("Priced", "Có giá"),
+                        t!("USD / passed", "USD / đạt"),
+                        t!("Total seconds", "Tổng giây"),
                     ] {
                         ui.strong(title);
                     }
@@ -694,8 +751,11 @@ mod tests {
         let alerts = monitor.warnings_for(&engine, &flow);
         assert_eq!(alerts.len(), 2);
         assert!(alerts[0].contains(&provider) && alerts[0].contains("85%"));
-        assert!(alerts[1].contains("Ngân sách"));
-        assert_eq!(monitor.warnings(&engine)["Ngân sách · Ngày"], 95);
+        assert!(alerts[1].contains(t!("budget", "Ngân sách")));
+        assert_eq!(
+            monitor.warnings(&engine)[t!("Budget · Daily", "Ngân sách · Ngày")],
+            95
+        );
         Ok(())
     }
 

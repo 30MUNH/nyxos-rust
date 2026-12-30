@@ -1,23 +1,25 @@
 use super::*;
 use std::sync::mpsc::TryRecvError;
 
-const PRESETS: &[(&str, &str, &str, &str)] = &[
-    ("Ollama", "ollama", "http://127.0.0.1:11434/v1", ""),
-    ("LM Studio", "lm-studio", "http://127.0.0.1:1234/v1", ""),
-    (
-        "Gemini",
-        "gemini",
-        "https://generativelanguage.googleapis.com/v1beta/openai",
-        "GEMINI_API_KEY",
-    ),
-    (
-        "OpenRouter",
-        "openrouter",
-        "https://openrouter.ai/api/v1",
-        "OPENROUTER_API_KEY",
-    ),
-    ("Tùy chỉnh", "", "", ""),
-];
+fn presets() -> [(&'static str, &'static str, &'static str, &'static str); 5] {
+    [
+        ("Ollama", "ollama", "http://127.0.0.1:11434/v1", ""),
+        ("LM Studio", "lm-studio", "http://127.0.0.1:1234/v1", ""),
+        (
+            "Gemini",
+            "gemini",
+            "https://generativelanguage.googleapis.com/v1beta/openai",
+            "GEMINI_API_KEY",
+        ),
+        (
+            "OpenRouter",
+            "openrouter",
+            "https://openrouter.ai/api/v1",
+            "OPENROUTER_API_KEY",
+        ),
+        (t!("Custom", "Tùy chỉnh"), "", "", ""),
+    ]
+}
 
 pub(super) struct Refresh {
     pub id: ConnectorId,
@@ -35,13 +37,19 @@ impl Refresh {
     pub fn finish(&self, cfg: &mut Settings) -> Option<Result<usize>> {
         match self.receiver.try_recv() {
             Err(TryRecvError::Empty) => None,
-            Err(_) => Some(Err(anyhow::anyhow!("Gián đoạn khi tải model"))),
+            Err(_) => Some(Err(anyhow::anyhow!(t!(
+                "Loading the models was interrupted",
+                "Gián đoạn khi tải model"
+            )))),
             Ok(result) => Some(result.and_then(|mut models| {
                 let api = cfg
                     .apis
                     .iter_mut()
                     .find(|a| a.id == self.id && a.enabled)
-                    .context("Kết nối API đang tắt")?;
+                    .context(t!(
+                        "The API connection is turned off",
+                        "Kết nối API đang tắt"
+                    ))?;
                 let count = models.len();
                 // Refreshing the catalog must preserve the user's default, including manual IDs.
                 if let Some(default) = api.models.first() {
@@ -72,12 +80,21 @@ impl ApiForm {
         let id = ConnectorId::try_from(self.name.trim().to_owned()).map_err(anyhow::Error::msg)?;
         anyhow::ensure!(
             !cfg.apis.iter().any(|a| a.id == id) && !cfg.connectors.iter().any(|c| c.id == id),
-            "ID kết nối đã được dùng. Hãy chọn tên khác."
+            t!(
+                "That connection ID is already in use. Choose another name.",
+                "ID kết nối đã được dùng. Hãy chọn tên khác."
+            )
         );
         let mut models = vec![];
         if with_model {
             let model = self.model.trim();
-            anyhow::ensure!(api_model_id(model), "Chọn hoặc nhập ID model chat hợp lệ");
+            anyhow::ensure!(
+                api_model_id(model),
+                t!(
+                    "Choose or enter a valid chat model ID",
+                    "Chọn hoặc nhập ID model chat hợp lệ"
+                )
+            );
             models.push(model.to_owned());
             models.extend(
                 self.models
@@ -102,7 +119,13 @@ impl ApiForm {
         let Some(rx) = &self.listing else { return };
         match rx.try_recv() {
             Err(TryRecvError::Empty) => return,
-            Err(_) => self.error = "Đã gián đoạn khi tải model".into(),
+            Err(_) => {
+                self.error = t!(
+                    "Loading the models was interrupted",
+                    "Đã gián đoạn khi tải model"
+                )
+                .into()
+            }
             Ok(Err(err)) => self.error = err.to_string(),
             Ok(Ok(models)) => {
                 if models.len() == 1 && self.model.is_empty() {
@@ -121,11 +144,11 @@ impl ApiForm {
         action: &str,
     ) -> Option<ApiProvider> {
         self.poll();
-        ui.small("API tương thích OpenAI · Chat văn bản. Máy chủ nhận chỉ dẫn, tin nhắn và tối đa 4 lượt trước của phiên.");
+        ui.small(t!("OpenAI-compatible API · Text chat. The server receives the instructions, your message and up to 4 earlier turns from the session.", "API tương thích OpenAI · Chat văn bản. Máy chủ nhận chỉ dẫn, tin nhắn và tối đa 4 lượt trước của phiên."));
         ui.horizontal_wrapped(|ui| {
-            for &(label, name, url, key_env) in PRESETS {
+            for (label, name, url, key_env) in presets() {
                 let selected = self.url == url
-                    || (url.is_empty() && !PRESETS.iter().any(|entry| self.url == entry.2));
+                    || (url.is_empty() && !presets().iter().any(|entry| self.url == entry.2));
                 if ui.selectable_label(selected, label).clicked() && !selected {
                     *self = Self {
                         name: name.into(),
@@ -138,12 +161,26 @@ impl ApiForm {
         });
         let mut changed = false;
         for (label, field, hint) in [
-            ("ID kết nối", &mut self.name, "Ví dụ  my-ai"),
-            ("URL gốc", &mut self.url, "https://example.com/v1"),
             (
-                "Tên biến môi trường chứa khóa",
+                t!("Connection ID", "ID kết nối"),
+                &mut self.name,
+                t!("For example  my-ai", "Ví dụ  my-ai"),
+            ),
+            (
+                t!("Base URL", "URL gốc"),
+                &mut self.url,
+                "https://example.com/v1",
+            ),
+            (
+                t!(
+                    "Environment variable holding the key",
+                    "Tên biến môi trường chứa khóa"
+                ),
                 &mut self.key_env,
-                "NYX_API_KEY hoặc để trống nếu máy chủ cho phép",
+                t!(
+                    "NYX_API_KEY, or empty if the server allows it",
+                    "NYX_API_KEY hoặc để trống nếu máy chủ cho phép"
+                ),
             ),
         ] {
             ui.label(label);
@@ -160,12 +197,12 @@ impl ApiForm {
             self.models.clear();
             self.error.clear();
         }
-        ui.small("Đặt khóa bên ngoài NyxOS. Khi lấy danh sách, khóa sẽ được gửi đến URL đã chọn.");
+        ui.small(t!("Keep the key outside NyxOS. When getting the list, the key is sent to the URL you entered.", "Đặt khóa bên ngoài NyxOS. Khi lấy danh sách, khóa sẽ được gửi đến URL đã chọn."));
         ui.horizontal_wrapped(|ui| {
             if ui
                 .add_enabled(
                     self.listing.is_none(),
-                    egui::Button::new("Lấy danh sách model"),
+                    egui::Button::new(t!("Get model list", "Lấy danh sách model")),
                 )
                 .clicked()
             {
@@ -180,7 +217,11 @@ impl ApiForm {
             } else if !self.models.is_empty() {
                 egui::ComboBox::from_id_salt("api-models")
                     .width(194.)
-                    .selected_text(format!("Chọn từ {} model", self.models.len()))
+                    .selected_text(tf!(
+                        "Choose from {} models",
+                        "Chọn từ {} model",
+                        self.models.len()
+                    ))
                     .show_ui(ui, |ui| {
                         for id in &self.models {
                             ui.selectable_value(&mut self.model, id.clone(), id);
@@ -188,10 +229,10 @@ impl ApiForm {
                     });
             }
         });
-        ui.label("ID model chat");
+        ui.label(t!("Chat model ID", "ID model chat"));
         ui.add(
             egui::TextEdit::singleline(&mut self.model)
-                .hint_text("Có thể nhập ID trực tiếp")
+                .hint_text(t!("You can also type an ID", "Có thể nhập ID trực tiếp"))
                 .desired_width(480.),
         );
         if !self.error.is_empty() {

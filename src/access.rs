@@ -14,26 +14,29 @@ impl std::error::Error for AccessIssue {}
 impl AccessIssue {
     pub fn guidance(self, provider: Provider, key_env: &str) -> String {
         if matches!(self, Self::Forbidden | Self::Permission) {
-            return "Kiểm tra quyền dùng model, dự án và tổ chức của tài khoản hoặc khóa.".into();
+            return t!(
+                "Check that the account or key can use this model, project and organization.",
+                "Kiểm tra quyền dùng model, dự án và tổ chức của tài khoản hoặc khóa."
+            )
+            .into();
         }
         match provider {
             Provider::Api(_) if key_env.is_empty() => {
-                "Nếu máy chủ yêu cầu khóa, vào Kết nối AI → Sửa biến khóa và nhập tên biến môi trường.".into()
+                t!("If the server needs a key, open AI connections → Edit key variable and enter the environment variable name.", "Nếu máy chủ yêu cầu khóa, vào Kết nối AI → Sửa biến khóa và nhập tên biến môi trường.").into()
             }
-            Provider::Api(_) => format!(
-                "Kiểm tra hoặc thay khóa trong biến {key_env}, rồi mở lại NyxOS từ môi trường đã cập nhật."
+            Provider::Api(_) => tf!("Check or replace the key in {key_env}, then reopen NyxOS from the updated environment.", "Kiểm tra hoặc thay khóa trong biến {key_env}, rồi mở lại NyxOS từ môi trường đã cập nhật."
             ),
             Provider::Plugin(_) => {
-                "Đăng nhập lại hoặc cập nhật khóa trong cấu hình adapter.".into()
+                t!("Sign in again or update the key in the adapter configuration.", "Đăng nhập lại hoặc cập nhật khóa trong cấu hình adapter.").into()
             }
             _ if self.key_problem() => {
-                "Kiểm tra khóa API dùng cho CLI rồi mở lại NyxOS.".into()
+                t!("Check the API key used by the CLI, then reopen NyxOS.", "Kiểm tra khóa API dùng cho CLI rồi mở lại NyxOS.").into()
             }
             Provider::Codex | Provider::Claude => {
                 let command = if provider == Provider::Codex { "codex login" } else { "claude auth login" };
-                let mut help = format!("Chạy {command} trong Terminal để đăng nhập lại.");
+                let mut help = tf!("Run {command} in a terminal to sign in again.", "Chạy {command} trong Terminal để đăng nhập lại.");
                 if self == Self::Unauthorized {
-                    help.push_str(" Nếu dùng khóa API, kiểm tra khóa của CLI.");
+                    help.push_str(t!(" If you use an API key, check the CLI's key.", " Nếu dùng khóa API, kiểm tra khóa của CLI."));
                 }
                 help
             }

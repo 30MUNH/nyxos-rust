@@ -43,6 +43,21 @@ use eframe::{
 };
 use std::{collections::HashMap, path::PathBuf, sync::mpsc::Receiver, time::Instant};
 
+/// Both names stay in their own language so either reader can find the switch.
+fn language(ui: &mut egui::Ui, cfg: &mut Settings) -> bool {
+    use crate::lang::{self, Lang};
+    let mut changed = false;
+    for (value, name) in [(Lang::Vietnamese, "Tiếng Việt"), (Lang::English, "English")] {
+        changed |= ui
+            .selectable_value(&mut cfg.language, value, name)
+            .changed();
+    }
+    if changed {
+        lang::apply(cfg);
+        ui.ctx().request_repaint();
+    }
+    changed
+}
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Draft {
     text: String,
@@ -180,7 +195,7 @@ fn compact(path: &std::path::Path) -> String {
     if (path.starts_with(store::default_dir().join("scratch")) && !path.ends_with("van-phong-AI"))
         || path.starts_with(store::default_dir().join("imported/scratch"))
     {
-        return "Không thư mục".into();
+        return t!("No folder", "Không thư mục").into();
     }
     path.file_name()
         .unwrap_or_default()
@@ -193,7 +208,9 @@ impl Desktop {
         engine: Engine,
         screenshot: Option<PathBuf>,
     ) -> Result<Self> {
-        cc.gl.as_deref().context("Cần OpenGL 3.3")?;
+        cc.gl
+            .as_deref()
+            .context(t!("OpenGL 3.3 is needed", "Cần OpenGL 3.3"))?;
         Self::with_engine(&cc.egui_ctx, engine, screenshot)
     }
 
@@ -218,7 +235,8 @@ impl Desktop {
                 }
                 Err(err) => {
                     recovery.damaged = true;
-                    engine.errors.push(format!(
+                    engine.errors.push(tf!(
+                        "The draft could not be read · {err}. NyxOS will not overwrite this file.",
                         "Không thể đọc bản nháp · {err}. Đã ngưng ghi đè tệp này."
                     ));
                 }
@@ -290,7 +308,11 @@ impl Desktop {
             ime_disabled: false,
             notice: interrupted.then(|| {
                 (
-                    "Có lượt bị gián đoạn · Ctrl+J → Khôi phục".into(),
+                    t!(
+                        "Some turns were interrupted · Ctrl+J → Recovery",
+                        "Có lượt bị gián đoạn · Ctrl+J → Khôi phục"
+                    )
+                    .into(),
                     Instant::now(),
                 )
             }),
@@ -352,7 +374,7 @@ impl Desktop {
             .engine
             .selected()
             .map(|i| &self.engine.sessions[i].cwd)
-            .filter(|p| compact(p) != "Không thư mục")
+            .filter(|p| compact(p) != t!("No folder", "Không thư mục"))
             .map(|p| p.display().to_string())
             .unwrap_or_default();
         if name == "claude" {
@@ -398,14 +420,18 @@ impl Desktop {
         } else {
             key
         };
-        let d = self.drafts.get_mut(&id).context("Thiếu bản nháp")?;
+        let d = self
+            .drafts
+            .get_mut(&id)
+            .context(t!("The draft is missing", "Thiếu bản nháp"))?;
         self.engine
             .enqueue(id, d.text.trim().into(), d.files.clone())?;
         if let Some(i) = self.engine.index(id)
             && let Some(n) = self.engine.sessions[i].blocked()
             && let Some(issue) = self.engine.sessions[i].turns[n].access_issue()
         {
-            self.note(format!(
+            self.note(tf!(
+                "Queued · {} · Open Needs attention to continue",
                 "Đã xếp hàng · {} · Mở Cần xử lý để tiếp tục",
                 issue.label()
             ));
@@ -423,7 +449,10 @@ impl Desktop {
                 &self.engine.sessions[i].role
             });
         if role.private || role.engine.is_api() {
-            self.note("Agent này chỉ nhận văn bản");
+            self.note(t!(
+                "This agent only accepts text",
+                "Agent này chỉ nhận văn bản"
+            ));
             return;
         }
         match context::attach(&self.engine.store, &path) {
@@ -436,7 +465,10 @@ impl Desktop {
                 if d.files.len() >= 10
                     || d.files.iter().map(|f| f.size).sum::<u64>() + file.size > 20 * 1024 * 1024
                 {
-                    self.note("Tối đa 10 tệp, tổng 20 MiB");
+                    self.note(t!(
+                        "Up to 10 files, 20 MiB in total",
+                        "Tối đa 10 tệp, tổng 20 MiB"
+                    ));
                 } else {
                     d.files.push(file);
                     self.recovery.dirty = Some(Instant::now());
@@ -529,7 +561,7 @@ impl eframe::App for Desktop {
                 Ok(list) => {
                     self.engine.settings.model_list = list;
                     self.engine.save_config();
-                    self.note("Đã cập nhật model");
+                    self.note(t!("Model updated", "Đã cập nhật model"));
                 }
                 Err(e) => self.error(e),
             }

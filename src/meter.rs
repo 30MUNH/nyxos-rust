@@ -37,8 +37,8 @@ fn reset(v: &Value) -> Option<i64> {
 
 fn label(name: &str) -> String {
     match name {
-        "five_hour" | "session" => "5 giờ".into(),
-        "seven_day" => "7 ngày".into(),
+        "five_hour" | "session" => t!("5 hours", "5 giờ").into(),
+        "seven_day" => t!("7 days", "7 ngày").into(),
         _ => crate::context::truncate(name, 65),
     }
 }
@@ -83,12 +83,15 @@ impl Snapshot {
                 .as_str()
                 .or_else(|| limit["limitId"].as_str())
                 .unwrap_or("codex");
-            for (key, fallback) in [("primary", "Chính"), ("secondary", "Phụ")] {
+            for (key, fallback) in [
+                ("primary", t!("Primary", "Chính")),
+                ("secondary", t!("Secondary", "Phụ")),
+            ] {
                 let window = &limit[key];
                 let duration = match window["windowDurationMins"].as_u64() {
-                    Some(m) if m > 0 && m % 1440 == 0 => format!("{} ngày", m / 1440),
-                    Some(m) if m > 0 && m % 60 == 0 => format!("{} giờ", m / 60),
-                    Some(m) if m > 0 => format!("{m} phút"),
+                    Some(m) if m > 0 && m % 1440 == 0 => tf!("{} days", "{} ngày", m / 1440),
+                    Some(m) if m > 0 && m % 60 == 0 => tf!("{} hours", "{} giờ", m / 60),
+                    Some(m) if m > 0 => tf!("{m} minutes", "{m} phút"),
                     _ => fallback.into(),
                 };
                 let name = if tag.eq_ignore_ascii_case("codex") {
@@ -104,9 +107,11 @@ impl Snapshot {
             }
             let credit = &limit["credits"];
             if credit["unlimited"] == true {
-                view.credits.push("Credit không giới hạn".into());
+                view.credits
+                    .push(t!("Unlimited credit", "Credit không giới hạn").into());
             } else if let Some(balance) = number(&credit["balance"]) {
-                view.credits.push(format!("Còn {balance} credit"));
+                view.credits
+                    .push(tf!("{balance} credit left", "Còn {balance} credit"));
             }
         }
         view.credits.dedup();
@@ -121,7 +126,7 @@ impl Snapshot {
             if limit["is_active"] == false {
                 continue;
             }
-            let kind = limit["kind"].as_str().unwrap_or("Hạn mức");
+            let kind = limit["kind"].as_str().unwrap_or(t!("Limit", "Hạn mức"));
             let mut name = label(kind);
             for key in ["model", "surface"] {
                 if let Some(scope) = limit["scope"][key]["display_name"].as_str() {
@@ -145,17 +150,23 @@ impl Snapshot {
             let currency = extra["currency"].as_str().unwrap_or("USD");
             let cap = number(&extra["monthly_limit"]).filter(|v| *v > 0.);
             if let Some(amount) = cap {
-                view.add("Chi thêm".into(), Some(used / amount * 100.), None);
+                view.add(
+                    t!("Extra spending", "Chi thêm").into(),
+                    Some(used / amount * 100.),
+                    None,
+                );
             }
             if currency.eq_ignore_ascii_case("USD") {
-                view.credits.push(format!(
+                view.credits.push(tf!(
+                    "Extra used ${:.2}{}",
                     "Đã dùng thêm ${:.2}{}",
                     used / 100.,
                     cap.map(|c| format!(" / ${:.2}", c / 100.))
                         .unwrap_or_default()
                 ));
             } else {
-                view.credits.push(format!(
+                view.credits.push(tf!(
+                    "Used {used} smallest units of {}",
                     "Đã dùng {used} đơn vị nhỏ nhất của {}",
                     crate::context::truncate(currency, 8)
                 ));
@@ -166,7 +177,7 @@ impl Snapshot {
             let name = info["rateLimitType"]
                 .as_str()
                 .or_else(|| info["rate_limit_type"].as_str())
-                .unwrap_or("Hạn mức");
+                .unwrap_or(t!("Limit", "Hạn mức"));
             view.add(
                 label(name),
                 number(&info["utilization"]).map(|v| v * 100.),
@@ -180,10 +191,10 @@ impl Snapshot {
         let mut view = Self::default();
         let key = &data["data"];
         for (field, title) in [
-            ("usage_daily", "Hôm nay UTC"),
-            ("usage_monthly", "Tháng UTC"),
-            ("usage", "Tổng"),
-            ("limit_remaining", "Còn lại"),
+            ("usage_daily", t!("Today UTC", "Hôm nay UTC")),
+            ("usage_monthly", t!("This month UTC", "Tháng UTC")),
+            ("usage", t!("Total", "Tổng")),
+            ("limit_remaining", t!("Remaining", "Còn lại")),
         ] {
             if let Some(amount) = number(&key[field]) {
                 view.credits.push(format!("{title} ${amount:.4}"));
@@ -193,7 +204,7 @@ impl Snapshot {
             && let Some(left) = number(&key["limit_remaining"])
         {
             view.add(
-                "Giới hạn key".into(),
+                t!("Key limit", "Giới hạn key").into(),
                 Some(((max - left) / max * 100.).max(0.)),
                 None,
             );
@@ -234,7 +245,10 @@ fn read_meter(provider: Provider, exe: &std::path::Path) -> Result<Snapshot> {
         p.send(&crate::protocol::init())?;
         p
     } else {
-        ensure!(provider == Provider::Claude, "Chọn CLI được hỗ trợ");
+        ensure!(
+            provider == Provider::Claude,
+            t!("Choose a supported CLI", "Chọn CLI được hỗ trợ")
+        );
         let args = [
             "-p",
             "/usage",
@@ -254,7 +268,7 @@ fn read_meter(provider: Provider, exe: &std::path::Path) -> Result<Snapshot> {
     loop {
         ensure!(
             start.elapsed() < Duration::from_secs(15),
-            "Hết giờ đọc hạn mức"
+            t!("Reading the limits timed out", "Hết giờ đọc hạn mức")
         );
         let Some(row) = child.read(100)? else {
             continue;
@@ -269,7 +283,10 @@ fn read_meter(provider: Provider, exe: &std::path::Path) -> Result<Snapshot> {
             crate::access::check(&row["error"])?;
             ensure!(
                 row.get("error").is_none(),
-                "Codex chưa cung cấp hạn mức cho tài khoản này"
+                t!(
+                    "Codex has not provided limits for this account",
+                    "Codex chưa cung cấp hạn mức cho tài khoản này"
+                )
             );
             if row["id"] == 1 {
                 child.send(&crate::protocol::initialized())?;
@@ -277,15 +294,19 @@ fn read_meter(provider: Provider, exe: &std::path::Path) -> Result<Snapshot> {
                     &serde_json::json!({"id":2,"method":"account/rateLimits/read","params":{}}),
                 )?;
             } else if row["id"] == 2 {
-                return Snapshot::codex(&row["result"])
-                    .ok_or_else(|| anyhow::anyhow!("Thiếu hạn mức Codex"));
+                return Snapshot::codex(&row["result"]).ok_or_else(|| {
+                    anyhow::anyhow!(t!("Codex limits are missing", "Thiếu hạn mức Codex"))
+                });
             }
         } else if let Some(snapshot) = Snapshot::claude(&row)
             && !snapshot.partial
         {
             return Ok(snapshot);
         } else if row["type"] == "result" {
-            anyhow::bail!("Claude chưa trả usage_report. Kiểm tra gói và phiên bản CLI.");
+            anyhow::bail!(t!(
+                "Claude did not return usage_report. Check your plan and CLI version.",
+                "Claude chưa trả usage_report. Kiểm tra gói và phiên bản CLI."
+            ));
         }
     }
 }

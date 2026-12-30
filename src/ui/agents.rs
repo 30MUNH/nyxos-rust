@@ -52,7 +52,7 @@ impl Desktop {
                             ui.allocate_exact_size(vec2(18., 24.), egui::Sense::hover());
                         Icon::Team.paint(ui, rect.center(), 18., SECONDARY);
                         ui.label(
-                            RichText::new(format!("Agent con ({})", logs.len()))
+                            RichText::new(tf!("Child agents ({})", "Agent con ({})", logs.len()))
                                 .font(bold(13.))
                                 .color(SECONDARY),
                         );
@@ -65,7 +65,7 @@ impl Desktop {
                     if paged
                         && ui
                             .add_enabled_ui(self.agent_offset > 0, |ui| {
-                                Icon::Left.button(ui, "Agent trước", false)
+                                Icon::Left.button(ui, t!("Previous agent", "Agent trước"), false)
                             })
                             .inner
                             .clicked()
@@ -95,7 +95,7 @@ impl Desktop {
                     if paged
                         && ui
                             .add_enabled_ui(self.agent_offset + slots < logs.len(), |ui| {
-                                Icon::Right.button(ui, "Agent tiếp theo", false)
+                                Icon::Right.button(ui, t!("Next agent", "Agent tiếp theo"), false)
                             })
                             .inner
                             .clicked()
@@ -175,7 +175,7 @@ impl Desktop {
         if let Some((id, session, action)) = action {
             match action {
                 Action::Review => self.approval_open = true,
-                Action::Copied => self.note("Đã sao chép nhật ký"),
+                Action::Copied => self.note(t!("Log copied", "Đã sao chép nhật ký")),
                 Action::Close | Action::Select => {
                     self.open_logs.retain(|&k| k != id);
                     if matches!(action, Action::Select) {
@@ -212,7 +212,10 @@ fn card(
             egui::Sense::hover(),
         );
         icons::text_line(ui, title, &log.name, bold(15.), TEXT);
-        if Icon::Copy.button(ui, "Sao chép nhật ký", false).clicked() {
+        if Icon::Copy
+            .button(ui, t!("Copy log", "Sao chép nhật ký"), false)
+            .clicked()
+        {
             let mut text = log
                 .entries
                 .iter()
@@ -226,7 +229,10 @@ fn card(
             ui.ctx().copy_text(text);
             action = Some(Action::Copied);
         }
-        if Icon::Close.button(ui, "Đóng nhật ký", false).clicked() {
+        if Icon::Close
+            .button(ui, t!("Close log", "Đóng nhật ký"), false)
+            .clicked()
+        {
             action = Some(Action::Close);
         }
     });
@@ -272,11 +278,11 @@ fn card(
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let waiting = log.status == Status::Waiting;
             let label = if waiting {
-                "Xem yêu cầu"
+                t!("View request", "Xem yêu cầu")
             } else if log.remote.is_empty() {
-                "Mở phiên"
+                t!("Open session", "Mở phiên")
             } else {
-                "Phiên cha"
+                t!("Parent session", "Phiên cha")
             };
             if ui
                 .button(RichText::new(label).size(13.))
@@ -291,7 +297,7 @@ fn card(
             }
             if below > 8.
                 && Icon::ArrowDown
-                    .button(ui, "Về dòng mới nhất", false)
+                    .button(ui, t!("Go to latest line", "Về dòng mới nhất"), false)
                     .clicked()
             {
                 let mut state = scroll.state;
@@ -361,9 +367,9 @@ fn bubble(ui: &mut egui::Ui, log: &AgentLog, name: &str, selected: bool, width: 
         if selected { ACCENT } else { SECONDARY },
     );
     let action = if selected {
-        "Đóng nhật ký"
+        t!("Close log", "Đóng nhật ký")
     } else {
-        "Mở nhật ký"
+        t!("Open log", "Mở nhật ký")
     };
     response
         .on_hover_text(format!("{label}\n{}\n{action}", log.task))
@@ -374,13 +380,19 @@ fn timeline(ui: &mut egui::Ui, log: &AgentLog, live: Option<&str>) {
     ui.spacing_mut().item_spacing.y = 9.;
     ui.set_width(ui.available_width() - 5.);
     if log.omitted {
-        ui.small("Đang hiển thị 80 bước gần nhất");
+        ui.small(t!(
+            "Showing the last 80 steps",
+            "Đang hiển thị 80 bước gần nhất"
+        ));
     }
     if log.entries.is_empty() && live.is_none() && log.status.live() {
         ui.label(
-            RichText::new("Đang chờ hoạt động đầu tiên…")
-                .size(13.)
-                .color(MUTED),
+            RichText::new(t!(
+                "Waiting for the first activity…",
+                "Đang chờ hoạt động đầu tiên…"
+            ))
+            .size(13.)
+            .color(MUTED),
         );
     }
     for entry in &log.entries {

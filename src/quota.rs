@@ -102,11 +102,16 @@ pub fn refusal(turn: &Turn, status: &Status, error: &str) -> Option<Limit> {
 
 impl Engine {
     pub fn pause_queue(&mut self, id: u64, pause: bool) -> Result<()> {
-        let i = self.index(id).context("Thiếu phiên")?;
+        let i = self
+            .index(id)
+            .context(t!("The session is missing", "Thiếu phiên"))?;
         let session = &mut self.sessions[i];
         ensure!(
             pause || session.blocked().is_none(),
-            "Xử lý lượt bị chặn trước"
+            t!(
+                "Deal with the blocked turn first",
+                "Xử lý lượt bị chặn trước"
+            )
         );
         let old = session.paused;
         session.paused = pause;
@@ -121,13 +126,21 @@ impl Engine {
     }
     // The previous attempt remains in the transcript and usage totals.
     pub fn resolve_limit(&mut self, id: u64, retry: bool) -> Result<()> {
-        let i = self.index(id).context("Thiếu phiên")?;
+        let i = self
+            .index(id)
+            .context(t!("The session is missing", "Thiếu phiên"))?;
         if retry {
             self.validate_connection(&self.sessions[i].role)?;
         }
         let session = &mut self.sessions[i];
-        let n = session.blocked().context("Phiên đã được xử lý")?;
-        ensure!(session.active().is_none(), "Phiên đang bận");
+        let n = session.blocked().context(t!(
+            "The session has already been handled",
+            "Phiên đã được xử lý"
+        ))?;
+        ensure!(
+            session.active().is_none(),
+            t!("The session is busy", "Phiên đang bận")
+        );
         self.store.cwd(&session.cwd)?;
         if retry {
             let prev = &session.turns[n];

@@ -96,47 +96,51 @@ impl Document {
         ui.horizontal_wrapped(|ui| {
             let find = ui.add(
                 egui::TextEdit::singleline(&mut self.search)
-                    .hint_text("Tìm · Ctrl+F")
+                    .hint_text(t!("Find · Ctrl+F", "Tìm · Ctrl+F"))
                     .desired_width(112.),
             );
             if self.focus == Some(Key::F) {
                 find.request_focus();
             }
             let enter = find.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
-            if enter || ui.small_button("Tiếp").clicked() {
-                self.message =
-                    (!self.find(ui.input(|i| i.modifiers.shift))).then_some("Không tìm thấy");
+            if enter || ui.small_button(t!("Next", "Tiếp")).clicked() {
+                self.message = (!self.find(ui.input(|i| i.modifiers.shift)))
+                    .then_some(t!("Not found", "Không tìm thấy"));
                 if enter {
                     find.request_focus();
                 }
             }
             let go = ui.add(
                 egui::TextEdit::singleline(&mut self.goto)
-                    .hint_text("Dòng · Ctrl+G")
+                    .hint_text(t!("Line · Ctrl+G", "Dòng · Ctrl+G"))
                     .desired_width(94.),
             );
             if self.focus == Some(Key::G) {
                 go.request_focus();
             }
             if (go.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)))
-                || ui.small_button("Đi").clicked()
+                || ui.small_button(t!("Go", "Đi")).clicked()
             {
                 if let Ok(n) = self.goto.parse() {
                     self.go(n, false);
-                    self.message = (self.line != n).then_some("Ngoài phạm vi tệp");
+                    self.message =
+                        (self.line != n).then_some(t!("Outside the file", "Ngoài phạm vi tệp"));
                 } else {
-                    self.message = Some("Nhập số dòng");
+                    self.message = Some(t!("Enter a line number", "Nhập số dòng"));
                 }
             }
             self.focus = None;
             let (lo, hi) = self.range();
             if ui
-                .button(format!("Thêm {lo}–{hi} vào chat"))
-                .on_hover_text("Bấm số dòng rồi Shift + bấm dòng cuối để chọn đoạn")
+                .button(tf!("Add {lo}–{hi} to chat", "Thêm {lo}–{hi} vào chat"))
+                .on_hover_text(t!(
+                    "Click a line number, then Shift + click the last line to select a range",
+                    "Bấm số dòng rồi Shift + bấm dòng cuối để chọn đoạn"
+                ))
                 .clicked()
             {
                 add = self.selection(name);
-                self.message = add.is_none().then_some("Tối đa 64 KB");
+                self.message = add.is_none().then_some(t!("Up to 64 KB", "Tối đa 64 KB"));
             }
             if let Some(message) = self.message {
                 ui.colored_label(GOLD, message);

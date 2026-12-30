@@ -13,9 +13,9 @@ use std::{
     time::Instant,
 };
 
-const DIRECT_REQUEST: &str = "Người dùng chọn tự xử lý tại phiên chính. \
-    Hãy thực hiện phần việc này trực tiếp trong phạm vi quyền hiện có, không giao lại. \
-    Nếu thiếu quyền, báo rõ cho người dùng.";
+const DIRECT_REQUEST: &str = "The user chose to have this handled in the main session. \
+    Do this work directly within your current permissions and do not delegate it again. \
+    If you lack a permission, tell the user clearly.";
 
 pub struct Pending {
     pub isolate: bool,
@@ -61,6 +61,7 @@ impl Engine {
     pub fn open(dir: PathBuf, exe: PathBuf) -> Result<Self> {
         let store = Store::open(dir)?;
         let mut settings = store.settings()?;
+        crate::lang::apply(&mut settings);
         let (mut sessions, mut errors) = store.load()?;
         if errors.is_empty() {
             crate::history::import(&store, &mut settings, &mut sessions)?;
@@ -74,7 +75,9 @@ impl Engine {
             .filter_map(|e| e.path().file_stem()?.to_str()?.parse::<u64>().ok())
             .max()
             .unwrap_or(0);
-        let next_id = max_file.checked_add(1).context("Hết ID phiên")?;
+        let next_id = max_file
+            .checked_add(1)
+            .context(t!("No session IDs left", "Hết ID phiên"))?;
         let (tx, rx) = mpsc::channel();
         Ok(Self {
             meters: Default::default(),
@@ -157,14 +160,35 @@ impl Engine {
         isolate: bool,
     ) -> Result<u64> {
         if role.engine.is_api() {
-            ensure!(!isolate, "Chat API không dùng worktree");
+            ensure!(
+                !isolate,
+                t!(
+                    "API chat does not use worktrees",
+                    "Chat API không dùng worktree"
+                )
+            );
             self.settings
                 .api(role.engine)
-                .context("Mở Kết nối AI để bật API")?
+                .context(t!(
+                    "Open AI connections to turn on the API",
+                    "Mở Kết nối AI để bật API"
+                ))?
                 .validate()?;
         }
-        ensure!(!isolate || path.is_some(), "Chọn dự án Git để tạo worktree");
-        ensure!(role.valid(), "Tên, model hoặc effort không hợp lệ");
+        ensure!(
+            !isolate || path.is_some(),
+            t!(
+                "Choose a Git project to create a worktree",
+                "Chọn dự án Git để tạo worktree"
+            )
+        );
+        ensure!(
+            role.valid(),
+            t!(
+                "The name, model or effort is not valid",
+                "Tên, model hoặc effort không hợp lệ"
+            )
+        );
         let id = self.next_id;
         let cwd = match path {
             Some(p) => self.store.cwd(p)?,
@@ -180,19 +204,37 @@ impl Engine {
         Ok(id)
     }
     pub fn branch(&mut self, i: usize, count: usize, isolate: bool) -> Result<u64> {
-        let src = self.sessions.get(i).context("Thiếu phiên gốc")?;
-        ensure!(!src.role.private, "Agent riêng không hỗ trợ phân nhánh");
+        let src = self
+            .sessions
+            .get(i)
+            .context(t!("The original session is missing", "Thiếu phiên gốc"))?;
+        ensure!(
+            !src.role.private,
+            t!(
+                "Private agents do not support branching",
+                "Agent riêng không hỗ trợ phân nhánh"
+            )
+        );
         ensure!(
             src.active().is_none() && src.queued() == 0 && count <= src.turns.len(),
-            "Chờ phiên gốc hoàn tất"
+            t!(
+                "Wait for the original session to finish",
+                "Chờ phiên gốc hoàn tất"
+            )
         );
         ensure!(
             src.thread.is_some() || src.snapshot.is_some(),
-            "Chưa có lịch sử để phân nhánh"
+            t!(
+                "There is no history to branch from yet",
+                "Chưa có lịch sử để phân nhánh"
+            )
         );
         ensure!(
             matches!(src.role.engine, Provider::Codex | Provider::Claude),
-            "Nhà cung cấp này chưa hỗ trợ phân nhánh phiên"
+            t!(
+                "This provider does not support branching sessions yet",
+                "Nhà cung cấp này chưa hỗ trợ phân nhánh phiên"
+            )
         );
         let last = if src.role.engine == Provider::Codex {
             src.turns[..count].last().and_then(|t| t.turn_id.clone())
@@ -201,14 +243,15 @@ impl Engine {
         };
         ensure!(
             count == src.turns.len() || last.is_some(),
-            "Mốc này chưa có ID lượt"
+            t!("This point has no turn ID yet", "Mốc này chưa có ID lượt")
         );
         let cwd = self
             .store
             .cwd(if isolate { src.project() } else { &src.cwd })?;
         let id = self.next_id;
         let mut s = Session::new(id, cwd, src.role.clone());
-        s.title = format!(
+        s.title = tf!(
+            "Branch #{} · {}",
             "Nhánh #{} · {}",
             src.id,
             context::truncate(src.display(), 64)
@@ -229,7 +272,10 @@ impl Engine {
     pub fn add_role(&mut self, mut role: Role) -> Result<()> {
         ensure!(
             !role.private && role.valid() && !role.instructions.trim().is_empty(),
-            "Kiểm tra tên và chỉ dẫn vai trò"
+            t!(
+                "Check the role's name and instructions",
+                "Kiểm tra tên và chỉ dẫn vai trò"
+            )
         );
         ensure!(
             role.name != "claude"
@@ -239,12 +285,12 @@ impl Engine {
                     .iter()
                     .chain(&self.settings.disabled)
                     .any(|r| r.name == role.name),
-            "Tên đã tồn tại"
+            t!("That name already exists", "Tên đã tồn tại")
         );
-        role.seat = self
-            .settings
-            .free_seat(role.room)
-            .context("Phòng đã đủ 64 thành viên")?;
+        role.seat = self.settings.free_seat(role.room).context(t!(
+            "This room already has 64 members",
+            "Phòng đã đủ 64 thành viên"
+        ))?;
         self.settings.roles.push(role);
         if let Err(e) = self.store.save_settings(&self.settings) {
             self.settings.roles.pop();
@@ -255,21 +301,28 @@ impl Engine {
     pub(crate) fn update_role(&mut self, mut role: Role) -> Result<()> {
         ensure!(
             role.valid() && !role.private,
-            "Cấu hình vai trò không hợp lệ"
+            t!(
+                "The role configuration is not valid",
+                "Cấu hình vai trò không hợp lệ"
+            )
         );
         let index = self
             .settings
             .roles
             .iter()
             .position(|r| r.name == role.name && !r.private)
-            .context("Vai trò không còn trong đội")?;
+            .context(t!(
+                "This role is no longer in the team",
+                "Vai trò không còn trong đội"
+            ))?;
         let old = &self.settings.roles[index];
         role.seat = if role.room == old.room {
             old.seat
         } else {
-            self.settings
-                .free_seat(role.room)
-                .context("Phòng đã đủ 64 thành viên")?
+            self.settings.free_seat(role.room).context(t!(
+                "This room already has 64 members",
+                "Phòng đã đủ 64 thành viên"
+            ))?
         };
         let previous = std::mem::replace(&mut self.settings.roles[index], role);
         if let Err(e) = self.store.save_settings(&self.settings) {
@@ -280,21 +333,36 @@ impl Engine {
     }
     pub(crate) fn validate_connection(&self, role: &Role) -> Result<()> {
         if role.engine.is_api() {
-            ensure!(role.valid(), "Kiểm tra model và chế độ chỉ đọc");
+            ensure!(
+                role.valid(),
+                t!(
+                    "Check the model and read-only mode",
+                    "Kiểm tra model và chế độ chỉ đọc"
+                )
+            );
             self.settings
                 .api(role.engine)
-                .context("Mở Kết nối AI để bật API")?
+                .context(t!(
+                    "Open AI connections to turn on the API",
+                    "Mở Kết nối AI để bật API"
+                ))?
                 .validate()?;
         }
         if matches!(role.engine, Provider::Plugin(_)) {
-            let c = self
-                .settings
-                .connector(role.engine)
-                .context("Mở Kết nối AI để bật adapter")?;
-            ensure!(role.read_only || c.writes, "Kết nối chỉ cho phép đọc");
+            let c = self.settings.connector(role.engine).context(t!(
+                "Open AI connections to turn on the adapter",
+                "Mở Kết nối AI để bật adapter"
+            ))?;
+            ensure!(
+                role.read_only || c.writes,
+                t!("This connection is read-only", "Kết nối chỉ cho phép đọc")
+            );
             ensure!(
                 c.executable.is_absolute() && c.executable.is_file(),
-                "Cần đường dẫn đầy đủ tới adapter"
+                t!(
+                    "A full path to the adapter is needed",
+                    "Cần đường dẫn đầy đủ tới adapter"
+                )
             );
         }
         Ok(())
@@ -311,13 +379,18 @@ impl Engine {
         test: String,
         workflow: Option<(i64, String)>,
     ) -> Result<()> {
-        let i = self.index(id).context("Phiên không tồn tại")?;
+        let i = self
+            .index(id)
+            .context(t!("The session does not exist", "Phiên không tồn tại"))?;
         let session = &self.sessions[i];
         self.profiles.resolve(session, &self.store.dir)?;
         let text = if session.role.private {
             ensure!(
                 files.is_empty() && test.is_empty() && text.len() <= 16000,
-                "Agent riêng nhận văn bản tối đa 16 KB"
+                t!(
+                    "Private agents accept up to 16 KB of text",
+                    "Agent riêng nhận văn bản tối đa 16 KB"
+                )
             );
             crate::private::clean(&text, 16000)
         } else {
@@ -327,7 +400,10 @@ impl Engine {
         if session.role.engine.is_api() {
             ensure!(
                 files.is_empty(),
-                "Kết nối API nhận văn bản. Hãy dán nội dung vào ô chat."
+                t!(
+                    "API connections accept text. Paste the content into the chat box.",
+                    "Kết nối API nhận văn bản. Hãy dán nội dung vào ô chat."
+                )
             );
         }
         if session.thread.is_none()
@@ -338,17 +414,26 @@ impl Engine {
             ensure!(
                 self.index(f.source)
                     .is_some_and(|n| self.sessions[n].turns.len() == f.count),
-                "Phiên gốc đã thay đổi. Hãy tạo nhánh mới."
+                t!(
+                    "The original session has changed. Create a new branch.",
+                    "Phiên gốc đã thay đổi. Hãy tạo nhánh mới."
+                )
             );
         }
         let s = &mut self.sessions[i];
         ensure!(
             !text.trim().is_empty() || !files.is_empty(),
-            "Nhập nội dung hoặc đính kèm tệp"
+            t!(
+                "Enter a message or attach a file",
+                "Nhập nội dung hoặc đính kèm tệp"
+            )
         );
         ensure!(
             text.len() <= 400000 && s.queued() < 10,
-            "Tối đa 10 tin chờ và 400 KB mỗi tin"
+            t!(
+                "Up to 10 queued messages, 400 KB each",
+                "Tối đa 10 tin chờ và 400 KB mỗi tin"
+            )
         );
         self.store.cwd(&s.cwd)?;
         let mut turn = Turn::new(text, files, &s.role);
@@ -357,7 +442,7 @@ impl Engine {
         let old_title = s.title.clone();
         if s.title.is_empty() {
             s.title = if turn.text.trim().is_empty() {
-                "Tệp đính kèm".into()
+                t!("Attachment", "Tệp đính kèm").into()
             } else {
                 context::truncate(
                     &context::redact(turn.text.trim().lines().next().unwrap_or_default()),
@@ -514,29 +599,47 @@ impl Engine {
         });
         if !worker.send(Control::Run(Box::new(job), turn, now)) {
             self.workers.remove(&id);
-            self.finish(i, turn, Status::Failed, "Worker đã đóng kết nối".into());
+            self.finish(
+                i,
+                turn,
+                Status::Failed,
+                t!("The worker closed the connection", "Worker đã đóng kết nối").into(),
+            );
         }
     }
     pub fn steer(&mut self, id: u64, text: String) -> Result<()> {
-        let s = &self.sessions[self.index(id).context("Không tìm thấy phiên")?];
-        let n = s.active().context("Lượt đã kết thúc")?;
+        let s = &self.sessions[self
+            .index(id)
+            .context(t!("Session not found", "Không tìm thấy phiên"))?];
+        let n = s
+            .active()
+            .context(t!("The turn has ended", "Lượt đã kết thúc"))?;
         let t = &s.turns[n];
         ensure!(
             t.transport == "app-server" && t.status == Status::Running,
-            "Cần một lượt Codex đang chạy"
+            t!(
+                "A running Codex turn is needed",
+                "Cần một lượt Codex đang chạy"
+            )
         );
         ensure!(
             !text.trim().is_empty() && text.len() <= 400000 && !self.steering.contains_key(&id),
-            "Kiểm tra nội dung hoặc chờ xác nhận"
+            t!(
+                "Check the text or wait for confirmation",
+                "Kiểm tra nội dung hoặc chờ xác nhận"
+            )
         );
-        let turn = t.turn_id.as_ref().context("Đang chờ Codex xác nhận lượt")?;
+        let turn = t.turn_id.as_ref().context(t!(
+            "Waiting for Codex to confirm the turn",
+            "Đang chờ Codex xác nhận lượt"
+        ))?;
         let request = serde_json::json!({"jsonrpc":"2.0","method":"turn/steer","id":format!("steer-{n}"),
             "params":{"threadId":s.thread,"expectedTurnId":turn,"input":[{"type":"text","text":text,"text_elements":[]}]}});
         ensure!(
             self.workers
                 .get(&id)
                 .is_some_and(|worker| worker.send(Control::Steer(n, request))),
-            "Đã mất kết nối"
+            t!("The connection was lost", "Đã mất kết nối")
         );
         self.steering.insert(id, text);
         Ok(())
@@ -622,8 +725,13 @@ impl Engine {
             self.alerts.push((id, status.clone()));
         }
         if self.steering.remove(&id).is_some() {
-            self.errors
-                .push("Lượt kết thúc trước khi xác nhận điều chỉnh. Kiểm tra bản nháp.".into());
+            self.errors.push(
+                t!(
+                    "The turn ended before the adjustment was confirmed. Check your draft.",
+                    "Lượt kết thúc trước khi xác nhận điều chỉnh. Kiểm tra bản nháp."
+                )
+                .into(),
+            );
         }
         self.agents.finish(id, turn, &status, &error);
         self.live.remove(&id);
@@ -640,7 +748,8 @@ impl Engine {
         t.status = status;
         s.updated = chrono::Utc::now().timestamp_millis();
         if let Some((parent, req)) = self.delegations.remove(&id) {
-            let summary = format!(
+            let summary = tf!(
+                "{} · {} · session #{id}\n{}",
                 "{} · {} · phiên #{id}\n{}",
                 s.role.name,
                 t.status_label(),
@@ -691,11 +800,14 @@ impl Engine {
                 Status::Running
             };
             let decision = if ok {
-                "Đã chấp thuận"
+                t!("Approved", "Đã chấp thuận")
             } else if r.is_delegation() && answer == DIRECT_REQUEST {
-                "Đã yêu cầu phiên chính tự xử lý"
+                t!(
+                    "Asked the main session to handle it",
+                    "Đã yêu cầu phiên chính tự xử lý"
+                )
             } else {
-                "Đã từ chối"
+                t!("Rejected", "Đã từ chối")
             };
             if let Some(log) = self.agents.delegated(id, n) {
                 log.status = t.status.clone();
@@ -708,21 +820,33 @@ impl Engine {
         }
     }
     pub fn handle_directly(&mut self, n: usize) -> Result<()> {
-        let pending = self.pending.get(n).context("Yêu cầu đã hết hạn")?;
+        let pending = self
+            .pending
+            .get(n)
+            .context(t!("The request has expired", "Yêu cầu đã hết hạn"))?;
         ensure!(
             pending.request.is_delegation(),
-            "Đây không phải yêu cầu giao việc"
+            t!(
+                "This is not a delegation request",
+                "Đây không phải yêu cầu giao việc"
+            )
         );
         ensure!(
             !pending.isolate,
-            "Bỏ chọn worktree riêng để phiên chính tự xử lý"
+            t!(
+                "Clear the separate worktree so the main session can handle it",
+                "Bỏ chọn worktree riêng để phiên chính tự xử lý"
+            )
         );
         let pending = self.pending.remove(n);
         self.respond(pending.session, &pending.request, false, DIRECT_REQUEST);
         Ok(())
     }
     pub fn decide(&mut self, n: usize, allow: bool) -> Result<()> {
-        ensure!(n < self.pending.len(), "Yêu cầu đã hết hạn");
+        ensure!(
+            n < self.pending.len(),
+            t!("The request has expired", "Yêu cầu đã hết hạn")
+        );
         let p = self.pending.remove(n);
         if !allow || p.request.method != "item/tool/call" {
             self.respond(
@@ -732,7 +856,7 @@ impl Engine {
                 if allow {
                     &p.answer
                 } else {
-                    "Người dùng từ chối"
+                    t!("The user declined", "Người dùng từ chối")
                 },
             );
             return Ok(());
@@ -746,13 +870,19 @@ impl Engine {
     fn dispatch(&mut self, p: &Pending) -> Result<()> {
         let req = &p.request;
         let args = &req.params["arguments"];
-        let i = self
-            .index(p.session)
-            .context("Không tìm thấy phiên giao việc")?;
-        let slot = self.sessions[i].active().context("Phiên đã dừng")?;
+        let i = self.index(p.session).context(t!(
+            "The delegating session was not found",
+            "Không tìm thấy phiên giao việc"
+        ))?;
+        let slot = self.sessions[i]
+            .active()
+            .context(t!("The session has stopped", "Phiên đã dừng"))?;
         ensure!(
             self.sessions[i].parent.is_none(),
-            "Không giao việc lồng nhau"
+            t!(
+                "Delegated work cannot be delegated again",
+                "Không giao việc lồng nhau"
+            )
         );
         match req.params["tool"].as_str() {
             Some("nyx_delegate") => {
@@ -764,14 +894,17 @@ impl Engine {
                         args["role"] == r.name
                             && !matches!(r.name.as_str(), DIRECT | "lead" | "deputy-lead")
                     })
-                    .context("Vai trò không hợp lệ")?
+                    .context(t!("The role is not valid", "Vai trò không hợp lệ"))?
                     .clone();
                 ensure!(
                     !self.sessions[i].role.read_only || role.read_only,
-                    "Phiên chỉ đọc"
+                    t!("The session is read-only", "Phiên chỉ đọc")
                 );
                 if let Some(model) = args["model"].as_str().filter(|m| !m.is_empty()) {
-                    ensure!(role.auto_model, "Model đã cố định");
+                    ensure!(
+                        role.auto_model,
+                        t!("The model is fixed", "Model đã cố định")
+                    );
                     role.model = match role.engine {
                         Provider::Api(_) => None,
                         Provider::Claude => self.settings.claude_aliases.get(model).cloned(),
@@ -787,15 +920,23 @@ impl Engine {
                             .find(|m| *m == model)
                             .cloned(),
                     }
-                    .context("Model nằm ngoài cấu hình agent")?;
+                    .context(t!(
+                        "That model is outside the agent's configuration",
+                        "Model nằm ngoài cấu hình agent"
+                    ))?;
                 }
                 if role.private {
                     ensure!(
                         matches!(self.sessions[i].role.name.as_str(), "lead" | "deputy-lead"),
-                        "Chỉ điều phối viên được giao agent riêng"
+                        t!(
+                            "Only coordinators can assign private agents",
+                            "Chỉ điều phối viên được giao agent riêng"
+                        )
                     );
                 }
-                let text = args["task"].as_str().context("Thiếu nhiệm vụ")?;
+                let text = args["task"]
+                    .as_str()
+                    .context(t!("The task is missing", "Thiếu nhiệm vụ"))?;
                 let dir = self.sessions[i].cwd.clone();
                 let child = self.create_workspace(Some(&dir), role, Some(p.session), p.isolate)?;
                 let workflow = self.sessions[i].turns[slot].workflow.clone();
@@ -805,8 +946,11 @@ impl Engine {
             }
             Some("nyx_propose") => {
                 let role = Role {
-                    name: args["name"].as_str().context("Tên")?.into(),
-                    instructions: args["instructions"].as_str().context("Mô tả")?.into(),
+                    name: args["name"].as_str().context(t!("Name", "Tên"))?.into(),
+                    instructions: args["instructions"]
+                        .as_str()
+                        .context(t!("Description", "Mô tả"))?
+                        .into(),
                     room: 7,
                     seat: 0,
                     read_only: true,
@@ -817,10 +961,16 @@ impl Engine {
                     p.session,
                     req,
                     true,
-                    "Đã thêm vai trò chỉ đọc cho phiên mới",
+                    t!(
+                        "Added a read-only role for new sessions",
+                        "Đã thêm vai trò chỉ đọc cho phiên mới"
+                    ),
                 );
             }
-            _ => bail!("Công cụ không được hỗ trợ"),
+            _ => bail!(t!(
+                "This tool is not supported",
+                "Công cụ không được hỗ trợ"
+            )),
         }
         Ok(())
     }
@@ -877,9 +1027,10 @@ impl Engine {
                                 self.accepted.push((session, text));
                                 self.save(i);
                             }
-                            Err(error) => self
-                                .errors
-                                .push(format!("Điều chỉnh chưa được xác nhận · {error}")),
+                            Err(error) => self.errors.push(tf!(
+                                "The adjustment was not confirmed · {error}",
+                                "Điều chỉnh chưa được xác nhận · {error}"
+                            )),
                         }
                     }
                 }
@@ -989,7 +1140,15 @@ impl Engine {
                     }
                     if let Some(log) = self.agents.delegated(session, turn) {
                         log.status = Status::Waiting;
-                        log.step("", "waiting", "Chờ bạn duyệt yêu cầu", now);
+                        log.step(
+                            "",
+                            "waiting",
+                            t!(
+                                "Waiting for you to approve a request",
+                                "Chờ bạn duyệt yêu cầu"
+                            ),
+                            now,
+                        );
                     }
                     self.pending.push(Pending {
                         isolate: false,
@@ -1026,7 +1185,12 @@ impl Engine {
             if let Some(i) = self.index(id)
                 && let Some(t) = self.sessions[i].active()
             {
-                self.finish(i, t, Status::Failed, "Worker dừng đột ngột".into());
+                self.finish(
+                    i,
+                    t,
+                    Status::Failed,
+                    t!("The worker stopped unexpectedly", "Worker dừng đột ngột").into(),
+                );
             }
         }
     }
@@ -1039,7 +1203,10 @@ impl Engine {
                 && role.name == s.role.name
                 && role.engine == s.role.engine
                 && s.active().is_none(),
-            "Chờ lượt hiện tại kết thúc"
+            t!(
+                "Wait for the current turn to finish",
+                "Chờ lượt hiện tại kết thúc"
+            )
         );
         let id = s.id;
         s.role = role;

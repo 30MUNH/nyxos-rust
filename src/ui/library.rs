@@ -104,7 +104,10 @@ fn history_hit(
 impl Desktop {
     pub(super) fn memory_ui(&mut self, ui: &mut egui::Ui) {
         let Some(i) = self.engine.selected() else {
-            ui.label("Chọn phiên để ghi nhớ theo dự án.");
+            ui.label(t!(
+                "Choose a session to keep notes for its project.",
+                "Chọn phiên để ghi nhớ theo dự án."
+            ));
             return;
         };
         let s = &self.engine.sessions[i];
@@ -115,14 +118,7 @@ impl Desktop {
             l.edit = None;
             l.note.clear();
         }
-        let categories = [
-            "Kiến trúc",
-            "Quy ước",
-            "Quyết định",
-            "Môi trường",
-            "Kinh nghiệm",
-            "Tuỳ chọn",
-        ];
+        let categories = CATEGORIES.map(|c| c[usize::from(crate::lang::vi())]);
         ui.label(RichText::new(project.display().to_string()).color(SECONDARY));
         let included = self.engine.settings.project_context(&project);
         let mut save = false;
@@ -137,23 +133,35 @@ impl Desktop {
                     }
                 });
             if let Some(answer) = s.turns.last().map(Turn::answer).filter(|v| !v.is_empty())
-                && ui.button("Từ trả lời gần nhất").clicked()
+                && ui
+                    .button(t!("From latest answer", "Từ trả lời gần nhất"))
+                    .clicked()
             {
                 l.note = context::truncate(&context::redact(answer), 1020);
             }
-            ui.colored_label(MUTED, format!("Tự gửi   {} / 2048 byte", included.len()));
+            ui.colored_label(
+                MUTED,
+                tf!(
+                    "Auto-send   {} / 2048 bytes",
+                    "Tự gửi   {} / 2048 byte",
+                    included.len()
+                ),
+            );
         });
         ui.add(
             egui::TextEdit::multiline(&mut l.note)
                 .desired_rows(3)
                 .desired_width(f32::INFINITY)
-                .hint_text("Ghi chú chỉ lưu trên máy. Bật Tự gửi riêng cho từng mục."),
+                .hint_text(t!(
+                    "Notes stay on this machine. Turn on Auto-send for each one.",
+                    "Ghi chú chỉ lưu trên máy. Bật Tự gửi riêng cho từng mục."
+                )),
         );
         ui.horizontal(|ui| {
             let label = if l.edit.is_some() {
-                "Cập nhật"
+                t!("Update", "Cập nhật")
             } else {
-                "Lưu ghi chú"
+                t!("Save note", "Lưu ghi chú")
             };
             if ui
                 .add_enabled(
@@ -179,17 +187,23 @@ impl Desktop {
                 l.note.clear();
                 save = true;
             }
-            if ui.button("Xóa nháp").clicked() {
+            if ui.button(t!("Clear draft", "Xóa nháp")).clicked() {
                 l.note.clear();
                 l.edit = None;
             }
             if l.note.len() > 1800 {
-                ui.colored_label(RED, "Tối đa 1.800 byte mỗi mục");
+                ui.colored_label(
+                    RED,
+                    t!("Up to 1,800 bytes per note", "Tối đa 1.800 byte mỗi mục"),
+                );
             }
         });
         if !included.is_empty() {
             ui.collapsing(
-                "Nội dung kèm lệnh tiếp theo · ưu tiên ghi chú mới",
+                t!(
+                    "Sent with the next request · newest notes first",
+                    "Nội dung kèm lệnh tiếp theo · ưu tiên ghi chú mới"
+                ),
                 |ui| {
                     ui.label(&included);
                 },
@@ -210,8 +224,10 @@ impl Desktop {
                             .map(|d| d.format("%d/%m/%Y").to_string())
                             .unwrap_or_default();
                         ui.small(format!("#{} · {date}", m.source));
-                        save |= ui.checkbox(&mut m.include, "Tự gửi").changed();
-                        if ui.button("Sửa").clicked() {
+                        save |= ui
+                            .checkbox(&mut m.include, t!("Auto-send", "Tự gửi"))
+                            .changed();
+                        if ui.button(t!("Edit", "Sửa")).clicked() {
                             l.edit = Some(n);
                             l.note = m.text.clone();
                             l.category = categories
@@ -219,7 +235,7 @@ impl Desktop {
                                 .position(|c| *c == m.category)
                                 .unwrap_or(0);
                         }
-                        if ui.button("Xóa").clicked() {
+                        if ui.button(t!("Delete", "Xóa")).clicked() {
                             delete = Some(n);
                         }
                     });
@@ -245,14 +261,17 @@ impl Desktop {
             let r = ui.add(
                 egui::TextEdit::singleline(&mut l.query)
                     .desired_width((ui.available_width() - 230.).max(80.))
-                    .hint_text("Tìm tin nhắn, lệnh, lỗi…"),
+                    .hint_text(t!(
+                        "Find messages, commands, errors…",
+                        "Tìm tin nhắn, lệnh, lỗi…"
+                    )),
             );
             if std::mem::take(&mut l.focus) {
                 r.request_focus();
             }
             submit = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
-            ui.checkbox(&mut l.local, "Cùng dự án");
-            submit |= ui.add(primary("Tìm")).clicked();
+            ui.checkbox(&mut l.local, t!("Same project", "Cùng dự án"));
+            submit |= ui.add(primary(t!("Search", "Tìm"))).clicked();
         });
         if submit && !l.query.trim().is_empty() {
             l.cancel.store(true, Ordering::Relaxed);
@@ -326,7 +345,10 @@ impl Desktop {
                     Ok((more, skipped)) => {
                         l.results.extend(more);
                         if skipped > 0 {
-                            l.error = format!("Bỏ qua {skipped} phiên không đọc được");
+                            l.error = tf!(
+                                "Skipped {skipped} sessions that could not be read",
+                                "Bỏ qua {skipped} phiên không đọc được"
+                            );
                         }
                     }
                     Err(e) => l.error = e.to_string(),
@@ -334,9 +356,12 @@ impl Desktop {
                 l.search = None;
             } else {
                 ui.horizontal(|ui| {
-                    ui.colored_label(ACCENT, "Đang tìm…");
-                    ui.label("Tìm trên máy · lần đầu tạo chỉ mục lịch sử");
-                    if ui.button("Dừng").clicked() {
+                    ui.colored_label(ACCENT, t!("Searching…", "Đang tìm…"));
+                    ui.label(t!(
+                        "Searches this machine · the first search builds a history index",
+                        "Tìm trên máy · lần đầu tạo chỉ mục lịch sử"
+                    ));
+                    if ui.button(t!("Stop", "Dừng")).clicked() {
                         l.cancel.store(true, Ordering::Relaxed);
                     }
                 });
@@ -346,7 +371,12 @@ impl Desktop {
             ui.colored_label(RED, &l.error);
         }
         if !l.active.is_empty() {
-            ui.small(format!("{} phiên · {}", l.results.len(), l.active));
+            ui.small(tf!(
+                "{} sessions · {}",
+                "{} phiên · {}",
+                l.results.len(),
+                l.active
+            ));
         }
         let mut open = None;
         egui::ScrollArea::vertical().show(ui, |ui| {
@@ -363,7 +393,7 @@ impl Desktop {
                         if ui.button("Chat").clicked() {
                             open = Some((*id, Pane::Chat));
                         }
-                        if ui.button("Lọc hoạt động").clicked() {
+                        if ui.button(t!("Filter activity", "Lọc hoạt động")).clicked() {
                             open = Some((*id, Pane::Trace));
                         }
                     });

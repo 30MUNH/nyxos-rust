@@ -21,7 +21,8 @@ pub fn redact(text: &str) -> String {
     static KEYS: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r#"(?i)(?:\b(?:sk-|gh[pousr]_|glpat-|xox[baprs]-)[\w-]{10,}|(?:token|api[_-]?key|secret|password|authorization|bearer)["']?[\s:=]+["']?(?:bearer )?[^\s,"']{4,}|-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-]*PRIVATE KEY-----|$))"#).unwrap()
     });
-    KEYS.replace_all(text, "[đã ẩn]").into_owned()
+    KEYS.replace_all(text, t!("[redacted]", "[đã ẩn]"))
+        .into_owned()
 }
 fn digest(data: &[u8]) -> String {
     format!("{:x}", Sha256::digest(data))
@@ -30,13 +31,16 @@ fn read_small(path: &Path) -> Result<Vec<u8>> {
     let f = crate::platform::open_file(path, false)?;
     let mut bytes = Vec::new();
     f.take(20 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
-    ensure!(bytes.len() <= 20 * 1024 * 1024, "Tệp quá 20 MiB");
+    ensure!(
+        bytes.len() <= 20 * 1024 * 1024,
+        t!("The file is over 20 MiB", "Tệp quá 20 MiB")
+    );
     Ok(bytes)
 }
 fn attachment_path(root: &Path, f: &Attachment) -> Result<PathBuf> {
     ensure!(
         f.digest.len() == 64 && f.digest.bytes().all(|x| x.is_ascii_hexdigit()),
-        "Sai mã tệp"
+        t!("The file ID is wrong", "Sai mã tệp")
     );
     let ext = Path::new(&f.name)
         .extension()
@@ -49,10 +53,13 @@ pub fn attach(store: &Store, path: &Path) -> Result<Attachment> {
     let bytes = read_small(path)?;
     let name = path
         .file_name()
-        .context("Thiếu tên tệp")?
+        .context(t!("The file name is missing", "Thiếu tên tệp"))?
         .to_string_lossy()
         .to_string();
-    ensure!(!name.contains(['\n', '\r']), "Tên tệp không hợp lệ");
+    ensure!(
+        !name.contains(['\n', '\r']),
+        t!("The file name is not valid", "Tên tệp không hợp lệ")
+    );
     let image = matches!(
         image::guess_format(&bytes),
         Ok(image::ImageFormat::Png | image::ImageFormat::Jpeg | image::ImageFormat::WebP)
@@ -69,7 +76,10 @@ pub fn attach(store: &Store, path: &Path) -> Result<Attachment> {
 pub fn message(root: &Path, text: &str, files: &[Attachment]) -> Result<(String, Vec<PathBuf>)> {
     ensure!(
         files.len() <= 10 && files.iter().map(|f| f.size).sum::<u64>() <= 20 * 1024 * 1024,
-        "Tối đa 10 tệp, tổng 20 MiB"
+        t!(
+            "Up to 10 files, 20 MiB in total",
+            "Tối đa 10 tệp, tổng 20 MiB"
+        )
     );
     let mut body = text.to_string();
     let mut images = vec![];
@@ -78,7 +88,10 @@ pub fn message(root: &Path, text: &str, files: &[Attachment]) -> Result<(String,
         let data = read_small(&path)?;
         ensure!(
             digest(&data) == f.digest,
-            "Tệp đã thay đổi, vui lòng chọn lại"
+            t!(
+                "The file has changed, please choose it again",
+                "Tệp đã thay đổi, vui lòng chọn lại"
+            )
         );
         if f.image {
             images.push(path);
@@ -88,9 +101,19 @@ pub fn message(root: &Path, text: &str, files: &[Attachment]) -> Result<(String,
             && !s.contains('\0')
             && s.len() <= 120000
         {
-            body.push_str(&format!("\n\n[Đính kèm {:?}]\n{}\n[/Đính kèm]", f.name, s));
+            body.push_str(&tf!(
+                "\n\n[Attachment {:?}]\n{}\n[/Attachment]",
+                "\n\n[Đính kèm {:?}]\n{}\n[/Đính kèm]",
+                f.name,
+                s
+            ));
         } else {
-            body.push_str(&format!("\n[Tệp {:?}] {}", f.name, path.display()));
+            body.push_str(&tf!(
+                "\n[File {:?}] {}",
+                "\n[Tệp {:?}] {}",
+                f.name,
+                path.display()
+            ));
         }
     }
     Ok((body, images))
@@ -175,19 +198,20 @@ pub fn observation(sessions: &[Session], dir: &Path, role: &str) -> String {
     {
         let lower = e.text.to_lowercase();
         for (pattern, label) in [
-            ("heap", "bộ nhớ"),
-            ("timeout", "quá hạn"),
-            ("quota", "hạn mức"),
+            ("heap", t!("memory", "bộ nhớ")),
+            ("timeout", t!("timeout", "quá hạn")),
+            ("quota", t!("limit", "hạn mức")),
             ("lint", "lint"),
             ("test", "test"),
-            ("network", "kết nối"),
+            ("network", t!("connection", "kết nối")),
         ] {
             if lower.contains(pattern) && !labels.contains(&label) {
                 labels.push(label)
             }
         }
     }
-    format!(
+    tf!(
+        "[NyxOS · {} recent turns by this role in this project, {} errors. Error groups: {}]\n",
         "[NyxOS · {} lượt gần đây của vai trò này tại dự án, {} lỗi. Nhóm lỗi: {}]\n",
         turns.len(),
         failures,
@@ -221,12 +245,15 @@ pub fn revision(cwd: &Path) -> Option<String> {
 pub fn role_instructions(path: &Path) -> Result<String> {
     ensure!(
         path.extension().is_some_and(|e| e == "md"),
-        "Cần chọn tệp Markdown"
+        t!("Choose a Markdown file", "Cần chọn tệp Markdown")
     );
     let text = String::from_utf8(read_small(path)?)?.replace("\r\n", "\n");
     let body = if let Some(rest) = text.strip_prefix("---\n") {
         rest.split_once("\n---\n")
-            .context("Thiếu dấu kết thúc phần cấu hình")?
+            .context(t!(
+                "The configuration section has no closing marker",
+                "Thiếu dấu kết thúc phần cấu hình"
+            ))?
             .1
     } else {
         &text
@@ -234,7 +261,10 @@ pub fn role_instructions(path: &Path) -> Result<String> {
     let body = body.trim();
     ensure!(
         !body.is_empty() && body.len() <= 32000,
-        "Chỉ dẫn cần từ 1 đến 32.000 byte"
+        t!(
+            "Instructions must be 1 to 32,000 bytes",
+            "Chỉ dẫn cần từ 1 đến 32.000 byte"
+        )
     );
     Ok(body.to_owned())
 }

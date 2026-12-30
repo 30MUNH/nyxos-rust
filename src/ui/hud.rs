@@ -27,28 +27,36 @@ impl Desktop {
                         ui.set_min_width(182.);
                         ui.label(RichText::new(name).font(bold(15.)).color(ACCENT));
                         ui.separator();
-                        if ui.button("Giao việc mới").clicked() {
+                        if ui.button(t!("Assign new work", "Giao việc mới")).clicked() {
                             self.begin(name);
                             close = true;
                         }
                         if let Some(id) = id {
-                            if ui.button(format!("Mở phiên #{id}")).clicked() {
+                            if ui
+                                .button(tf!("Open session #{id}", "Mở phiên #{id}"))
+                                .clicked()
+                            {
                                 self.select(id);
                                 close = true;
                             }
-                            if ui.button("Nhật ký thực thi").clicked() {
+                            if ui.button(t!("Execution log", "Nhật ký thực thi")).clicked() {
                                 self.engine.select(id);
                                 self.open_pane(Pane::Trace);
                                 close = true;
                             }
                             if self.engine.pending.iter().any(|p| p.session == id)
-                                && ui.button("Xem yêu cầu duyệt").clicked()
+                                && ui
+                                    .button(t!("View approval request", "Xem yêu cầu duyệt"))
+                                    .clicked()
                             {
                                 self.approval_open = true;
                                 close = true;
                             }
                         }
-                        if ui.button("Theo dõi trong phòng").clicked() {
+                        if ui
+                            .button(t!("Follow in the office", "Theo dõi trong phòng"))
+                            .clicked()
+                        {
                             self.office.following = Some(crate::office::Target {
                                 name: name.clone(),
                                 session: pick.session,
@@ -59,7 +67,7 @@ impl Desktop {
                         if let Some(role) =
                             self.engine.settings.roles.iter().find(|r| r.name == *name)
                             && !role.private
-                            && ui.button("Cấu hình agent").clicked()
+                            && ui.button(t!("Configure agent", "Cấu hình agent")).clicked()
                         {
                             self.editor = Some(Editor {
                                 role: role.clone(),
@@ -94,9 +102,13 @@ impl Desktop {
             .filter(|s| s.status() == Some(&Status::Running))
             .count();
         for (n, label, color) in [
-            (running, "đang làm", ACCENT),
-            (self.engine.pending.len(), "chờ duyệt", GOLD),
-            (done, "xong hôm nay", GREEN),
+            (running, t!("working", "đang làm"), ACCENT),
+            (
+                self.engine.pending.len(),
+                t!("need approval", "chờ duyệt"),
+                GOLD,
+            ),
+            (done, t!("done today", "xong hôm nay"), GREEN),
         ] {
             let (rect, _) = ui.allocate_exact_size(vec2(9., 15.), egui::Sense::hover());
             ui.painter().circle_filled(rect.center(), 3., color);
@@ -123,21 +135,21 @@ impl Desktop {
                     .show(ui, |ui| {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 2.;
-                            if Icon::Left.button(ui, "Phòng trước", false).clicked() {
+                            if Icon::Left.button(ui, t!("Previous room", "Phòng trước"), false).clicked() {
                                 self.office.step(true)
                             }
                             if Icon::Home
-                                .button(ui, "Toàn cảnh  ·  Home hoặc 0", false)
+                                .button(ui, t!("Overview  ·  Home or 0", "Toàn cảnh  ·  Home hoặc 0"), false)
                                 .clicked()
                             {
                                 self.office.reset()
                             }
-                            if Icon::Right.button(ui, "Phòng sau", false).clicked() {
+                            if Icon::Right.button(ui, t!("Next room", "Phòng sau"), false).clicked() {
                                 self.office.step(false)
                             }
                             ui.separator();
                             if Icon::Target
-                                .button(ui, "Tự theo dõi agent đang làm việc · Space để xem agent đã chọn", self.office.auto_follow)
+                                .button(ui, t!("Follow working agents automatically · Space to view the selected agent", "Tự theo dõi agent đang làm việc · Space để xem agent đã chọn"), self.office.auto_follow)
                                 .clicked()
                             {
                                 self.office.auto_follow = !self.office.auto_follow;
@@ -148,7 +160,7 @@ impl Desktop {
                             if Icon::Filter
                                 .button(
                                     ui,
-                                    "Chỉ theo dõi phiên đang chọn",
+                                    t!("Follow only the selected session", "Chỉ theo dõi phiên đang chọn"),
                                     self.office.current_only,
                                 )
                                 .clicked()
@@ -161,7 +173,7 @@ impl Desktop {
                             if Icon::Labels
                                 .button(
                                     ui,
-                                    "Nhãn phòng và agent · Nhấp đúp để xem gần · Chuột phải để giao việc",
+                                    t!("Room and agent labels · Double-click for a closer view · Right-click to assign work", "Nhãn phòng và agent · Nhấp đúp để xem gần · Chuột phải để giao việc"),
                                     self.office.labels,
                                 )
                                 .clicked()
@@ -172,14 +184,14 @@ impl Desktop {
                             let light = &mut self.engine.settings.lighting;
                             let (icon, label) = match light {
                                 Lighting::Auto if (6..18).contains(&Local::now().hour()) => {
-                                    (Icon::Sun, "Tự động · Ban ngày")
+                                    (Icon::Sun, t!("Automatic · Day", "Tự động · Ban ngày"))
                                 }
-                                Lighting::Auto => (Icon::Moon, "Tự động · Ban đêm"),
-                                Lighting::Day => (Icon::Sun, "Ban ngày"),
-                                Lighting::Night => (Icon::Moon, "Ban đêm"),
+                                Lighting::Auto => (Icon::Moon, t!("Automatic · Night", "Tự động · Ban đêm")),
+                                Lighting::Day => (Icon::Sun, t!("Day", "Ban ngày")),
+                                Lighting::Night => (Icon::Moon, t!("Night", "Ban đêm")),
                             };
                             if icon
-                                .button(ui, &format!("Đổi ánh sáng · {label}"), false)
+                                .button(ui, &tf!("Change lighting · {label}", "Đổi ánh sáng · {label}"), false)
                                 .clicked()
                             {
                                 *light = match *light {

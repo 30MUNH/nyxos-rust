@@ -97,13 +97,13 @@ fn memory_is_project_local_and_omits_text() {
     s.turns.push(t);
     let ss = [s];
     let msg = context::observation(&ss, cwd, DIRECT);
-    assert!(msg.contains("hạn mức") && !msg.contains("internal-phrase") && !msg.contains("hidden"));
+    assert!(msg.contains("limit") && !msg.contains("internal-phrase") && !msg.contains("hidden"));
     assert!(context::observation(&ss, std::path::Path::new("/b"), DIRECT).is_empty());
     assert!(context::observation(&ss, cwd, "lead").is_empty());
 }
 #[test]
 fn redact_sensitive_values() {
-    assert_eq!(context::redact("password=example-long-value"), "[đã ẩn]");
+    assert_eq!(context::redact("password=example-long-value"), "[redacted]");
     assert!(
         !context::redact("Authorization: Bearer example-long-value").contains("example-long-value")
     );

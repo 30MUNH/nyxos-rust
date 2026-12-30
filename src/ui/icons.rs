@@ -356,8 +356,11 @@ impl Icon {
 pub(super) fn private_badge(ui: &mut egui::Ui) {
     let (rect, _) = ui.allocate_exact_size(vec2(16., 18.), Sense::hover());
     Icon::Lock.paint(ui, rect.center(), 16., ACCENT);
-    ui.colored_label(ACCENT, "Riêng")
-        .on_hover_text("Chỉ đọc · Hồ sơ trên máy này");
+    ui.colored_label(ACCENT, t!("Private", "Riêng"))
+        .on_hover_text(t!(
+            "Read-only · Profile on this machine",
+            "Chỉ đọc · Hồ sơ trên máy này"
+        ));
 }
 
 pub(super) fn logo(ui: &mut egui::Ui, size: f32) {

@@ -279,7 +279,7 @@ impl Progress {
                     self.streams
                         .entry((remote.into(), id.clone()))
                         .or_default()
-                        .title = "Thay đổi tệp\n".into();
+                        .title = t!("File changes\n", "Thay đổi tệp\n").into();
                 }
                 if !remote.is_empty()
                     && let Some((kind, text)) = describe(item, done)

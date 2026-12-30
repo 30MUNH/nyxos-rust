@@ -15,9 +15,9 @@ pub(super) enum Tool {
 impl Tool {
     fn title(self) -> &'static str {
         match self {
-            Self::Logs => "Nhật ký",
+            Self::Logs => t!("Log", "Nhật ký"),
             Self::Diff => "Diff",
-            Self::Preview => "Tệp",
+            Self::Preview => t!("File", "Tệp"),
             Self::Shell => "Terminal",
         }
     }
@@ -64,7 +64,7 @@ fn trace(ui: &mut egui::Ui, engine: &Engine, id: u64) {
                     );
                 }
             } else {
-                ui.weak("Chưa có lượt");
+                ui.weak(t!("No turns yet", "Chưa có lượt"));
             }
             if let Some((_, text)) = engine.live.get(&id) {
                 ui.label(context::truncate(text, 2400));
@@ -89,7 +89,7 @@ impl Desktop {
         }
     }
     pub(super) fn tool_picker(&mut self, ui: &mut egui::Ui) {
-        ui.menu_button("Bố cục", |ui| {
+        ui.menu_button(t!("Layout", "Bố cục"), |ui| {
             for tool in [Tool::Logs, Tool::Diff, Tool::Preview, Tool::Shell] {
                 if ui
                     .selectable_label(
@@ -105,11 +105,14 @@ impl Desktop {
                     ui.close_menu();
                 }
             }
-            if ui.button("Lưới 2–4 agent").clicked() {
+            if ui
+                .button(t!("Grid of 2–4 agents", "Lưới 2–4 agent"))
+                .clicked()
+            {
                 self.desk.page = Some(Page::Grid);
                 ui.close_menu();
             }
-            if ui.button("Cần xử lý").clicked() {
+            if ui.button(t!("Needs attention", "Cần xử lý")).clicked() {
                 self.desk.page = Some(Page::Activity);
                 ui.close_menu();
             }
@@ -128,7 +131,10 @@ impl Desktop {
                 ctx.request_repaint();
             } else {
                 self.panels.tool = None;
-                self.note("Mở rộng cửa sổ hoặc giảm mức thu phóng để chia bảng.");
+                self.note(t!(
+                    "Widen the window or zoom out to split the panel.",
+                    "Mở rộng cửa sổ hoặc giảm mức thu phóng để chia bảng."
+                ));
             }
             return;
         }
@@ -142,7 +148,7 @@ impl Desktop {
                     if let Some(id) = self.engine.settings.current {
                         ui.small(format!("#{id}"));
                     }
-                    if ui.button("Đóng bảng").clicked() {
+                    if ui.button(t!("Close panel", "Đóng bảng")).clicked() {
                         self.panels.tool = None;
                     }
                 });
@@ -177,7 +183,7 @@ impl Desktop {
         }
         ui.horizontal(|ui| {
             for n in 2..=4 {
-                ui.selectable_value(&mut p.count, n, format!("{n} phiên"));
+                ui.selectable_value(&mut p.count, n, tf!("{n} sessions", "{n} phiên"));
             }
         });
         ui.add_space(8.);
@@ -200,11 +206,10 @@ impl Desktop {
                                 ui.set_min_height(height - 22.);
                                 ui.horizontal_wrapped(|ui| {
                                     egui::ComboBox::from_id_salt("slot")
-                                        .selected_text(
-                                            p.slots[n].map_or("Chọn phiên".into(), |id| {
-                                                format!("#{id}")
-                                            }),
-                                        )
+                                        .selected_text(p.slots[n].map_or(
+                                            t!("Choose session", "Chọn phiên").into(),
+                                            |id| format!("#{id}"),
+                                        ))
                                         .show_ui(ui, |ui| {
                                             for s in &rows {
                                                 ui.selectable_value(
@@ -225,9 +230,13 @@ impl Desktop {
                                         let s = &self.engine.sessions[i];
                                         ui.colored_label(
                                             status_color(s.status()),
-                                            format!("{} · {}", s.role.name, s.status_label("Mới")),
+                                            format!(
+                                                "{} · {}",
+                                                s.role.name,
+                                                s.status_label(t!("New", "Mới"))
+                                            ),
                                         );
-                                        if ui.button("Mở").clicked() {
+                                        if ui.button(t!("Open", "Mở")).clicked() {
                                             open = Some(id)
                                         }
                                     }
@@ -247,7 +256,10 @@ impl Desktop {
     }
     fn terminal_ui(&mut self, ui: &mut egui::Ui) {
         let Some(i) = self.engine.selected() else {
-            ui.label("Chọn phiên trước khi mở terminal.");
+            ui.label(t!(
+                "Choose a session before opening a terminal.",
+                "Chọn phiên trước khi mở terminal."
+            ));
             return;
         };
         let session = &self.engine.sessions[i];
@@ -266,10 +278,10 @@ impl Desktop {
                 if ui.button("Ctrl+C").clicked() {
                     error = shell.send(vec![3]).err();
                 }
-                if ui.button("Xóa màn hình").clicked() {
+                if ui.button(t!("Clear screen", "Xóa màn hình")).clicked() {
                     shell.screen.clear();
                 }
-                close = ui.button("Kết thúc").clicked();
+                close = ui.button(t!("End", "Kết thúc")).clicked();
             });
             egui::ScrollArea::both()
                 .stick_to_bottom(true)
@@ -279,15 +291,15 @@ impl Desktop {
                     ui.monospace(&shell.screen);
                 });
             if exited {
-                ui.colored_label(GOLD, "Đã thoát");
+                ui.colored_label(GOLD, t!("Exited", "Đã thoát"));
             } else {
                 ui.horizontal(|ui| {
                     let input = ui.add(
                         egui::TextEdit::singleline(&mut shell.line)
                             .desired_width((ui.available_width() - 65.).max(100.))
-                            .hint_text("Nhập lệnh"),
+                            .hint_text(t!("Enter a command", "Nhập lệnh")),
                     );
-                    if ui.button("Chạy").clicked()
+                    if ui.button(t!("Run", "Chạy")).clicked()
                         || input.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter))
                     {
                         error = shell.send_line().err();
@@ -306,14 +318,18 @@ impl Desktop {
             }
         } else {
             ui.label(session.cwd.display().to_string());
-            ui.small("Shell chạy bằng quyền người dùng. Kết thúc shell trước khi đóng bảng nếu muốn dừng tiến trình.");
-            let local = ui.button(format!("Mở {SHELL}")).clicked();
+            ui.small(t!("The shell runs with your user permissions. End it before closing the panel if you want its processes to stop.", "Shell chạy bằng quyền người dùng. Kết thúc shell trước khi đóng bảng nếu muốn dừng tiến trình."));
+            let local = ui.button(tf!("Open {SHELL}", "Mở {SHELL}")).clicked();
             ui.separator();
             ui.add(
-                egui::TextEdit::singleline(&mut p.remote).hint_text("user@host hoặc bí danh SSH"),
+                egui::TextEdit::singleline(&mut p.remote)
+                    .hint_text(t!("user@host or SSH alias", "user@host hoặc bí danh SSH")),
             );
             let remote = ui
-                .add_enabled(!p.remote.is_empty(), egui::Button::new("Kết nối SSH"))
+                .add_enabled(
+                    !p.remote.is_empty(),
+                    egui::Button::new(t!("Connect with SSH", "Kết nối SSH")),
+                )
                 .clicked();
             if local || remote {
                 match Terminal::start(&session.cwd, if local { "" } else { &p.remote }, ui.ctx()) {
@@ -328,9 +344,9 @@ impl Desktop {
     pub(super) fn services_ui(&mut self, ui: &mut egui::Ui) {
         egui::ScrollArea::vertical().show(ui, |ui| {
             let p = &mut self.panels;
-            ui.heading("Terminal và SSH");
+            ui.heading(t!("Terminal and SSH", "Terminal và SSH"));
             ui.horizontal_wrapped(|ui| {
-                if ui.button("Mở bên cạnh chat").clicked() {
+                if ui.button(t!("Open beside chat", "Mở bên cạnh chat")).clicked() {
                     self.desk.page = None;
                     self.view = View::Expanded;
                     self.pane = Pane::Chat;
@@ -339,7 +355,7 @@ impl Desktop {
                 }
                 let mut close = None;
                 for id in p.shells.keys() {
-                    if ui.button(format!("Kết thúc #{id}")).clicked() {
+                    if ui.button(tf!("End #{id}", "Kết thúc #{id}")).clicked() {
                         close = Some(*id);
                     }
                 }
@@ -348,18 +364,18 @@ impl Desktop {
                 }
             });
             ui.separator();
-            ui.heading("Theo dõi trên điện thoại");
+            ui.heading(t!("Follow on your phone", "Theo dõi trên điện thoại"));
             if let Some(mobile) = &p.mobile {
                 let port = mobile.port;
                 ui.small(
-                    "Tạo đường hầm SSH từ điện thoại tới máy này, sau đó mở địa chỉ bên dưới.",
+                    t!("Create an SSH tunnel from your phone to this machine, then open the address below.", "Tạo đường hầm SSH từ điện thoại tới máy này, sau đó mở địa chỉ bên dưới."),
                 );
                 ui.monospace(format!("ssh -N -L {port}:127.0.0.1:{port} user@host"));
                 ui.monospace(&mobile.url);
-                if ui.button("Tắt chia sẻ").clicked() {
+                if ui.button(t!("Stop sharing", "Tắt chia sẻ")).clicked() {
                     p.mobile = None;
                 }
-            } else if ui.button("Bật xem trạng thái trên localhost").clicked() {
+            } else if ui.button(t!("Turn on status view on localhost", "Bật xem trạng thái trên localhost")).clicked() {
                 match Mobile::start() {
                     Ok(m) => {
                         m.update(&self.engine.sessions);
@@ -369,8 +385,8 @@ impl Desktop {
                 }
             }
             ui.separator();
-            ui.heading("Git và CI/CD");
-            ui.small("Đọc 15 mục gần nhất qua gh hoặc glab trong thư mục phiên đã chọn.");
+            ui.heading(t!("Git and CI/CD", "Git và CI/CD"));
+            ui.small(t!("Reads the latest 15 items through gh or glab in the selected session's folder.", "Đọc 15 mục gần nhất qua gh hoặc glab trong thư mục phiên đã chọn."));
             if let Some(i) = self.engine.selected() {
                 let s = &self.engine.sessions[i];
                 if let Some(rx) = &p.request
@@ -387,7 +403,7 @@ impl Desktop {
                         {
                             let cwd = s.cwd.clone();
                             p.source = Some(s.id);
-                            p.result = format!("Đang đọc {label}…");
+                            p.result = tf!("Reading {label}…", "Đang đọc {label}…");
                             p.request = Some(background(ui.ctx(), move || forge(&cwd, label)));
                         }
                     }

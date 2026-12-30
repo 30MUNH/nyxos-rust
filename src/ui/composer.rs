@@ -34,9 +34,12 @@ fn action(ui: &mut egui::Ui, icon: Icon, label: &str, hint: &str, width: f32) ->
 }
 fn send_button(ui: &mut egui::Ui, enabled: bool, busy: bool) -> bool {
     let label = if busy {
-        "Xếp hàng  ·  Enter"
+        t!("Queue  ·  Enter", "Xếp hàng  ·  Enter")
     } else {
-        "Gửi  ·  Enter     Xuống dòng  ·  Shift+Enter"
+        t!(
+            "Send  ·  Enter     New line  ·  Shift+Enter",
+            "Gửi  ·  Enter     Xuống dòng  ·  Shift+Enter"
+        )
     };
     let (id, rect) = ui.allocate_space(vec2(34., 34.));
     let button = icons::clickable(ui, rect, id, label);
@@ -108,29 +111,28 @@ impl Desktop {
                         ui.horizontal_wrapped(|ui| {
                             ui.colored_label(
                                 GOLD,
-                                format!(
-                                    "{} · {} · Hàng chờ tạm dừng",
+                                tf!("{} · {} · Queue paused", "{} · {} · Hàng chờ tạm dừng",
                                     session.role.engine.label(),
                                     issue.label()
                                 ),
                             );
-                            open_session = ui.link("Mở phiên").clicked();
+                            open_session = ui.link(t!("Open session", "Mở phiên")).clicked();
                         });
                     } else if busy || session.role.read_only {
                         ui.horizontal_wrapped(|ui| {
                             if session.role.engine.is_api() {
                                 ui.colored_label(
                                     GOLD,
-                                    format!("{} · Chỉ văn bản", session.role.engine.label()),
+                                    tf!("{} · Text only", "{} · Chỉ văn bản", session.role.engine.label()),
                                 );
                             } else if session.role.read_only {
-                                ui.colored_label(GOLD, "Chỉ đọc");
+                                ui.colored_label(GOLD, t!("Read-only", "Chỉ đọc"));
                             }
                             if busy {
                                 let elapsed = self.engine.timers[&id].elapsed().as_secs();
                                 let queued = session.queued();
                                 ui.label(
-                                    RichText::new(format!("{elapsed} s  ·  {queued} tin chờ"))
+                                    RichText::new(tf!("{elapsed} s  ·  {queued} queued", "{elapsed} s  ·  {queued} tin chờ"))
                                         .color(ACCENT)
                                         .size(13.),
                                 );
@@ -138,13 +140,12 @@ impl Desktop {
                                 {
                                     ui.colored_label(
                                         GOLD,
-                                        format!(
-                                            "{} chưa cập nhật trong {seconds} giây",
+                                        tf!("{} has not updated for {seconds} seconds", "{} chưa cập nhật trong {seconds} giây",
                                             session.role.engine.label()
                                         ),
                                     );
                                 }
-                                if queued > 0 && ui.small_button("Dừng tất cả").clicked() {
+                                if queued > 0 && ui.small_button(t!("Stop all", "Dừng tất cả")).clicked() {
                                     stop = Some(true);
                                 }
                             }
@@ -160,9 +161,9 @@ impl Desktop {
                     ui.horizontal_wrapped(|ui| {
                         if t.transport == "app-server" {
                             let label = if sending {
-                                "Chờ xác nhận…"
+                                t!("Waiting for confirmation…", "Chờ xác nhận…")
                             } else {
-                                "Điều chỉnh ngay"
+                                t!("Adjust now", "Điều chỉnh ngay")
                             };
                             steer = ui
                                 .add_enabled(
@@ -172,17 +173,17 @@ impl Desktop {
                                         && t.status == Status::Running,
                                     egui::Button::new(label),
                                 )
-                                .on_hover_text("Gửi văn bản vào lượt Codex đang chạy")
+                                .on_hover_text(t!("Send text to the running Codex turn", "Gửi văn bản vào lượt Codex đang chạy"))
                                 .clicked();
                         }
                         replace = ui
                             .add_enabled(
                                 can_send && self.engine.sessions[i].queued() == 0,
-                                egui::Button::new("Dừng và thay thế"),
+                                egui::Button::new(t!("Stop and replace", "Dừng và thay thế")),
                             )
-                            .on_hover_text("Dừng lượt hiện tại và gửi tin mới khi hàng chờ trống")
+                            .on_hover_text(t!("Stop the current turn and send a new message when the queue is empty", "Dừng lượt hiện tại và gửi tin mới khi hàng chờ trống"))
                             .clicked();
-                        ui.small("Enter   Xếp hàng");
+                        ui.small(t!("Enter   Queue", "Enter   Xếp hàng"));
                     });
                 }
                 let mut remove = None;
@@ -249,13 +250,13 @@ impl Desktop {
                     &self.engine.sessions[i].role
                 });
                 let hint = match current {
-                    Some(_) if held => "Tin mới sẽ vào hàng chờ đang tạm dừng…".into(),
+                    Some(_) if held => t!("New messages will join the paused queue…", "Tin mới sẽ vào hàng chờ đang tạm dừng…").into(),
                     Some(i) if self.view == View::Office => {
-                        format!("Nhắn vào {}", self.engine.sessions[i].display())
+                        tf!("Message {}", "Nhắn vào {}", self.engine.sessions[i].display())
                     }
-                    Some(_) if busy => "Nhập tin tiếp theo để xếp hàng…".into(),
-                    Some(_) => format!("Nhắn cho {}…", role.display_name()),
-                    None => format!("Giao việc cho {}…", role.engine.label()),
+                    Some(_) if busy => t!("Type the next message to queue it…", "Nhập tin tiếp theo để xếp hàng…").into(),
+                    Some(_) => tf!("Message {}…", "Nhắn cho {}…", role.display_name()),
+                    None => tf!("Give {} some work…", "Giao việc cho {}…", role.engine.label()),
                 };
                 let font = egui::FontId::proportional(16.);
                 let draft_height = ui
@@ -296,29 +297,28 @@ impl Desktop {
                     attach = !role.private
                         && !role.engine.is_api()
                         && Icon::Attach
-                            .button(ui, "Đính kèm tệp  ·  Kéo thả hoặc gõ @ để nhắc tệp", false)
+                            .button(ui, t!("Attach files  ·  Drag and drop, or type @ to mention a file", "Đính kèm tệp  ·  Kéo thả hoặc gõ @ để nhắc tệp"), false)
                             .clicked();
                     let available = ui.available_width() - if busy { 89. } else { 48. };
                     let project_width = (available * 0.45).min(228.);
                     let (project, tip) = if let Some(i) = current {
                         let s = &self.engine.sessions[i];
-                        let mut tip = format!("Mở phiên mới tại đây\n{}", s.cwd.display());
+                        let mut tip = tf!("Open a new session here\n{}", "Mở phiên mới tại đây\n{}", s.cwd.display());
                         if let Some(source) = &s.snapshot
                             && source.original_cwd != s.cwd
                         {
-                            tip.push_str(&format!(
-                                "\nThư mục gốc  ·  {}",
+                            tip.push_str(&tf!("\nOriginal folder  ·  {}", "\nThư mục gốc  ·  {}",
                                 source.original_cwd.display()
                             ));
                         }
                         (compact(&s.cwd), tip)
                     } else {
-                        ("Chọn thư mục".into(), "Chọn dự án và agent".into())
+                        (t!("Choose folder", "Chọn thư mục").into(), t!("Choose a project and agent", "Chọn dự án và agent").into())
                     };
                     choose = action(ui, Icon::Folder, &project, &tip, project_width);
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         send |= send_button(ui, ready, busy || held);
-                        if busy && Icon::Stop.button(ui, "Dừng lượt hiện tại", false).clicked()
+                        if busy && Icon::Stop.button(ui, t!("Stop current turn", "Dừng lượt hiện tại"), false).clicked()
                         {
                             stop = Some(false);
                         }
@@ -329,8 +329,7 @@ impl Desktop {
                         };
                         let name = format!("{}  {}", model, role.effort);
                         let label = name.trim();
-                        let tip = format!(
-                            "Cấu hình phiên  ·  {}  ·  {}  ·  {label}",
+                        let tip = tf!("Session settings  ·  {}  ·  {}  ·  {label}", "Cấu hình phiên  ·  {}  ·  {}  ·  {label}",
                             dialogs::role_label(role),
                             role.engine.label()
                         );

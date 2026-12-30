@@ -20,23 +20,53 @@ pub(super) enum Page {
     Market,
 }
 
-const PAGES: &[(Page, Icon, &str)] = &[
-    (Page::Board, Icon::Labels, "Công việc"),
-    (Page::Activity, Icon::Activity, "Cần xử lý"),
-    (Page::Connections, Icon::Team, "Kết nối AI"),
-    (Page::Grid, Icon::Split, "Lưới agent"),
-    (Page::Services, Icon::Folder, "Git và từ xa"),
-    (Page::Review, Icon::Check, "Duyệt mã"),
-    (Page::Memory, Icon::Pin, "Bộ nhớ dự án"),
-    (Page::Search, Icon::Search, "Tìm hội thoại"),
-    (Page::Branches, Icon::Split, "Phân nhánh"),
-    (Page::Flows, Icon::Activity, "Quy trình"),
-    (Page::Usage, Icon::Chart, "Hạn mức & chi phí"),
-    (Page::Performance, Icon::Chart, "Hiệu suất"),
-    (Page::Recovery, Icon::Clock, "Khôi phục"),
-    (Page::Files, Icon::Folder, "Sản phẩm"),
-    (Page::Market, Icon::Team, "Kho agent"),
-];
+fn pages() -> [(Page, Icon, &'static str); 15] {
+    [
+        (Page::Board, Icon::Labels, t!("Work", "Công việc")),
+        (
+            Page::Activity,
+            Icon::Activity,
+            t!("Needs attention", "Cần xử lý"),
+        ),
+        (
+            Page::Connections,
+            Icon::Team,
+            t!("AI connections", "Kết nối AI"),
+        ),
+        (Page::Grid, Icon::Split, t!("Agent grid", "Lưới agent")),
+        (
+            Page::Services,
+            Icon::Folder,
+            t!("Git and remote", "Git và từ xa"),
+        ),
+        (Page::Review, Icon::Check, t!("Code review", "Duyệt mã")),
+        (
+            Page::Memory,
+            Icon::Pin,
+            t!("Project memory", "Bộ nhớ dự án"),
+        ),
+        (
+            Page::Search,
+            Icon::Search,
+            t!("Search chats", "Tìm hội thoại"),
+        ),
+        (Page::Branches, Icon::Split, t!("Branches", "Phân nhánh")),
+        (Page::Flows, Icon::Activity, t!("Workflows", "Quy trình")),
+        (
+            Page::Usage,
+            Icon::Chart,
+            t!("Limits and costs", "Hạn mức & chi phí"),
+        ),
+        (
+            Page::Performance,
+            Icon::Chart,
+            t!("Performance", "Hiệu suất"),
+        ),
+        (Page::Recovery, Icon::Clock, t!("Recovery", "Khôi phục")),
+        (Page::Files, Icon::Folder, t!("Outputs", "Sản phẩm")),
+        (Page::Market, Icon::Team, t!("Agent library", "Kho agent")),
+    ]
+}
 
 #[derive(Default)]
 pub(super) struct Desk {
@@ -71,11 +101,11 @@ impl Desktop {
                 window::title_bar(ui);
                 ui.horizontal(|ui| {
                     window::controls(ui);
-                    ui.label(RichText::new("Điều hành").font(bold(16.)));
+                    ui.label(RichText::new(t!("Manage", "Điều hành")).font(bold(16.)));
                 });
                 ui.add_space(18.);
                 ScrollArea::vertical().show(ui, |ui| {
-                    for &(page, icon, label) in PAGES {
+                    for (page, icon, label) in pages() {
                         if matches!(page, Page::Flows | Page::Recovery) {
                             ui.separator();
                         }
@@ -84,7 +114,13 @@ impl Desktop {
                         }
                     }
                     ui.separator();
-                    if sessions::navigation(ui, Icon::Panel, "Thu gọn", "Mini", false) {
+                    if sessions::navigation(
+                        ui,
+                        Icon::Panel,
+                        t!("Minimize", "Thu gọn"),
+                        "Mini",
+                        false,
+                    ) {
                         self.toggle_mini(ctx);
                     }
                 });
@@ -100,16 +136,16 @@ impl Desktop {
             .show(ctx, |ui| {
                 window::title_bar(ui);
                 ui.horizontal_centered(|ui| {
-                    let title = PAGES.iter().find(|p| p.0 == page).unwrap().2;
+                    let title = pages().iter().find(|p| p.0 == page).unwrap().2;
                     ui.label(RichText::new(title).font(bold(18.)));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui.button("Đóng   Esc").clicked() {
+                        if ui.button(t!("Close   Esc", "Đóng   Esc")).clicked() {
                             self.desk.page = None
                         }
                         self.approvals_button(ui);
                         let selected = self.engine.selected().map(|i| &self.engine.sessions[i]);
                         let label = selected.map_or_else(
-                            || "Chọn phiên".into(),
+                            || t!("Choose session", "Chọn phiên").into(),
                             |s| format!("#{}   {}", s.id, compact(&s.cwd)),
                         );
                         let mut pick = None;
@@ -170,18 +206,27 @@ impl Desktop {
 
     fn performance_ui(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
-            if ui.button("Hạn mức & chi phí").clicked() {
+            if ui
+                .button(t!("Limits and costs", "Hạn mức & chi phí"))
+                .clicked()
+            {
                 self.desk.page = Some(Page::Usage);
             }
-            ui.checkbox(&mut self.desk.local, "Chỉ dự án đang chọn");
-            if ui.button("Xuất JSON tất cả phiên").clicked() {
+            ui.checkbox(
+                &mut self.desk.local,
+                t!("Selected project only", "Chỉ dự án đang chọn"),
+            );
+            if ui
+                .button(t!("Export all sessions as JSON", "Xuất JSON tất cả phiên"))
+                .clicked()
+            {
                 match self.engine.export() {
                     Ok(path) => self.note(path.display().to_string()),
                     Err(e) => self.error(e),
                 }
             }
         });
-        ui.small("Thời gian p50 của lượt thành công · Token ròng = đầu vào − cache + đầu ra của mọi lượt có số liệu, kể cả agent con.");
+        ui.small(t!("p50 time of successful turns · Net tokens = input − cache + output for every turn with data, including child agents.", "Thời gian p50 của lượt thành công · Token ròng = đầu vào − cache + đầu ra của mọi lượt có số liệu, kể cả agent con."));
         ui.separator();
         let project = self
             .engine
@@ -209,7 +254,7 @@ impl Desktop {
             }
         }
         if groups.is_empty() {
-            ui.label("Chưa có lượt đã kết thúc.");
+            ui.label(t!("No finished turns yet.", "Chưa có lượt đã kết thúc."));
             return;
         }
         fn median(mut data: Vec<u64>) -> String {
@@ -232,16 +277,16 @@ impl Desktop {
                         "Agent",
                         "Model",
                         "Effort",
-                        "Xong / Lỗi / Dừng",
-                        "Đạt / Đã chấm",
-                        "Gửi → nhận",
-                        "Phản hồi",
-                        "Token ròng",
-                        "Có số liệu",
-                        "Xếp hàng",
-                        "Sẵn sàng",
-                        "Chạy",
-                        "Nhận kết quả",
+                        t!("Done / Error / Stopped", "Xong / Lỗi / Dừng"),
+                        t!("Passed / Rated", "Đạt / Đã chấm"),
+                        t!("Send → receive", "Gửi → nhận"),
+                        t!("Response", "Phản hồi"),
+                        t!("Net tokens", "Token ròng"),
+                        t!("With data", "Có số liệu"),
+                        t!("Queue", "Xếp hàng"),
+                        t!("Ready", "Sẵn sàng"),
+                        t!("Run", "Chạy"),
+                        t!("Result received", "Nhận kết quả"),
                     ] {
                         ui.colored_label(SECONDARY, title);
                     }
@@ -264,9 +309,9 @@ impl Desktop {
                         ));
                         let done = turns.iter().copied().filter(|t| t.status == Status::Done);
                         ui.label(median(done.clone().filter_map(Turn::end_to_end_ms).collect()))
-                            .on_hover_text("Từ khi gửi lệnh đến khi ứng dụng nhận kết quả, gồm cả thời gian xếp hàng");
+                            .on_hover_text(t!("From sending the request until the app receives the result, including time in the queue", "Từ khi gửi lệnh đến khi ứng dụng nhận kết quả, gồm cả thời gian xếp hàng"));
                         ui.label(median(done.clone().filter_map(|t| t.first).collect()))
-                            .on_hover_text("Từ lúc bắt đầu xử lý đến khi có văn bản đầu tiên");
+                            .on_hover_text(t!("From the start of processing until the first text", "Từ lúc bắt đầu xử lý đến khi có văn bản đầu tiên"));
                         let used = turns.iter().filter_map(|t| t.usage).collect::<Vec<_>>();
                         ui.label(if used.is_empty() {
                             "—".into()
@@ -274,12 +319,12 @@ impl Desktop {
                             used.iter().map(|u| u.net()).sum::<u64>().to_string()
                         });
                         ui.label(format!("{}/{}", used.len(), turns.len()))
-                            .on_hover_text("Số lượt có số liệu token trên tổng số lượt đã kết thúc");
+                            .on_hover_text(t!("Turns with token data out of all finished turns", "Số lượt có số liệu token trên tổng số lượt đã kết thúc"));
                         ui.label(median(done.clone().filter_map(|t| t.queue_ms).collect()));
                         ui.label(median(done.clone().filter_map(|t| t.ready).collect()));
                         ui.label(median(done.clone().map(|t| t.elapsed).collect()));
                         ui.label(median(done.filter_map(|t| t.delivery_ms).collect()))
-                            .on_hover_text("Từ lúc worker kết thúc đến khi ứng dụng nhận kết quả");
+                            .on_hover_text(t!("From when the worker ends until the app receives the result", "Từ lúc worker kết thúc đến khi ứng dụng nhận kết quả"));
                         ui.end_row();
                     }
                 });
@@ -287,7 +332,10 @@ impl Desktop {
     }
     fn branches_ui(&mut self, ui: &mut egui::Ui) {
         let Some(i) = self.engine.selected() else {
-            ui.label("Chọn phiên cần phân nhánh.");
+            ui.label(t!(
+                "Choose a session to branch.",
+                "Chọn phiên cần phân nhánh."
+            ));
             return;
         };
         let s = &self.engine.sessions[i];
@@ -301,16 +349,21 @@ impl Desktop {
         ui.horizontal_wrapped(|ui| {
             if let Some(f) = &s.fork
                 && ui
-                    .button(format!("Về phiên gốc #{} · lượt {}", f.source, f.count))
+                    .button(tf!(
+                        "To original session #{} · turn {}",
+                        "Về phiên gốc #{} · lượt {}",
+                        f.source,
+                        f.count
+                    ))
                     .clicked()
             {
                 go = Some(f.source);
             }
             egui::ComboBox::from_id_salt("point")
                 .width(224.)
-                .selected_text(format!("Sau lượt {point}"))
+                .selected_text(tf!("After turn {point}", "Sau lượt {point}"))
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut point, s.turns.len(), "Mới nhất");
+                    ui.selectable_value(&mut point, s.turns.len(), t!("Latest", "Mới nhất"));
                     if s.role.engine == Provider::Codex {
                         for (n, t) in s
                             .turns
@@ -327,22 +380,27 @@ impl Desktop {
                         }
                     }
                 });
-            ui.checkbox(&mut self.desk.isolate, "Worktree riêng từ HEAD");
+            ui.checkbox(
+                &mut self.desk.isolate,
+                t!("Separate worktree from HEAD", "Worktree riêng từ HEAD"),
+            );
             create = ui
                 .add_enabled(
                     s.active().is_none() && (s.thread.is_some() || s.snapshot.is_some()),
-                    primary("Tạo nhánh"),
+                    primary(t!("Create branch", "Tạo nhánh")),
                 )
                 .clicked();
         });
         self.desk.point = Some((s.id, point));
         ui.small(
-            "Sao chép ngữ cảnh khi gửi lệnh đầu tiên. Mặc định các nhánh dùng chung tệp dự án.",
+            t!("The context is copied when you send the first request. By default, branches share the project's files.", "Sao chép ngữ cảnh khi gửi lệnh đầu tiên. Mặc định các nhánh dùng chung tệp dự án."),
         );
         ui.separator();
         ScrollArea::vertical().show(ui, |ui| {
             if let Some(t) = s.turns[..point].last() {
-                ui.label(RichText::new("Tại mốc đã chọn").color(ACCENT));
+                ui.label(
+                    RichText::new(t!("At the selected point", "Tại mốc đã chọn")).color(ACCENT),
+                );
                 ui.label(context::truncate(t.answer(), 1600));
             }
             let family = s.fork.as_ref().map_or(s.id, |f| f.source);
@@ -385,16 +443,26 @@ impl Desktop {
             .selected()
             .map(|i| self.engine.sessions[i].project().to_owned());
         ui.horizontal_wrapped(|ui| {
-            if ui.add(primary("+ Giao việc")).clicked() {
+            if ui
+                .add(primary(t!("+ Assign work", "+ Giao việc")))
+                .clicked()
+            {
                 self.begin(DIRECT);
             }
             ui.add_enabled_ui(current.is_some(), |ui| {
-                ui.checkbox(&mut self.desk.local, "Chỉ dự án đang chọn");
+                ui.checkbox(
+                    &mut self.desk.local,
+                    t!("Selected project only", "Chỉ dự án đang chọn"),
+                );
             });
             if ui
                 .add_enabled(
                     !self.engine.pending.is_empty(),
-                    egui::Button::new(format!("Cần duyệt  {}", self.engine.pending.len())),
+                    egui::Button::new(tf!(
+                        "Needs approval  {}",
+                        "Cần duyệt  {}",
+                        self.engine.pending.len()
+                    )),
                 )
                 .clicked()
             {
@@ -423,7 +491,12 @@ impl Desktop {
                 columns[col].push((i, n));
             }
         }
-        let headings = ["Hàng chờ", "Đang chạy", "Cần xử lý", "Kết quả"];
+        let headings = [
+            t!("Queue", "Hàng chờ"),
+            t!("Running", "Đang chạy"),
+            t!("Needs attention", "Cần xử lý"),
+            t!("Results", "Kết quả"),
+        ];
         let narrow = ui.available_width() < 830.;
         let mut lane = self.desk.lane.unwrap_or_else(|| {
             if !self.engine.pending.is_empty() {
@@ -479,10 +552,10 @@ impl Desktop {
                     ui.colored_label(
                         MUTED,
                         [
-                            "Chưa có việc chờ",
-                            "Chưa có agent chạy",
-                            "Đã xem hết",
-                            "Chưa có kết quả",
+                            t!("No work waiting", "Chưa có việc chờ"),
+                            t!("No agents running", "Chưa có agent chạy"),
+                            t!("All seen", "Đã xem hết"),
+                            t!("No results yet", "Chưa có kết quả"),
                         ][col],
                     );
                 }
@@ -493,14 +566,14 @@ impl Desktop {
                 if pages > 1 {
                     ui.horizontal(|ui| {
                         if ui
-                            .add_enabled(*page > 0, egui::Button::new("Trước"))
+                            .add_enabled(*page > 0, egui::Button::new(t!("Previous", "Trước")))
                             .clicked()
                         {
                             *page -= 1;
                         }
                         ui.small(format!("{}/{}", *page + 1, pages));
                         if ui
-                            .add_enabled(*page + 1 < pages, egui::Button::new("Sau"))
+                            .add_enabled(*page + 1 < pages, egui::Button::new(t!("Next", "Sau")))
                             .clicked()
                         {
                             *page += 1;
@@ -544,7 +617,7 @@ impl Desktop {
                                                 .wrap()
                                                 .frame(false),
                                         )
-                                        .on_hover_text("Mở hội thoại")
+                                        .on_hover_text(t!("Open conversation", "Mở hội thoại"))
                                         .clicked()
                                     {
                                         open = Some((s.id, Pane::Chat))
@@ -561,9 +634,9 @@ impl Desktop {
                                         RichText::new(format!(
                                             "{}  ·  {}s",
                                             if t.status == Status::Done && !t.verified() {
-                                                "Chưa xác minh"
+                                                t!("Not verified", "Chưa xác minh")
                                             } else if t.status == Status::Done && !t.acknowledged {
-                                                "Hoàn tất · chưa đọc"
+                                                t!("Done · unread", "Hoàn tất · chưa đọc")
                                             } else {
                                                 t.status_label()
                                             },
@@ -573,7 +646,13 @@ impl Desktop {
                                         .size(13.),
                                     );
                                     if t.status.live() && repeated_command(t) {
-                                        ui.colored_label(GOLD, "Lặp cùng lệnh 3 lần");
+                                        ui.colored_label(
+                                            GOLD,
+                                            t!(
+                                                "Same command repeated 3 times",
+                                                "Lặp cùng lệnh 3 lần"
+                                            ),
+                                        );
                                     }
                                     if let Some(step) = t.entries.last() {
                                         ui.add(
@@ -587,20 +666,23 @@ impl Desktop {
                                     }
                                     ui.horizontal_wrapped(|ui| {
                                         if t.status == Status::Waiting
-                                            && ui.button("Duyệt").clicked()
+                                            && ui.button(t!("Review", "Duyệt")).clicked()
                                         {
                                             self.approval_open = true;
                                         }
-                                        if t.status == Status::Queued && ui.button("Hủy").clicked()
+                                        if t.status == Status::Queued
+                                            && ui.button(t!("Cancel", "Hủy")).clicked()
                                         {
                                             cancel = Some((i, n));
                                         }
-                                        if t.status.live() && ui.button("Nhật ký").clicked() {
+                                        if t.status.live()
+                                            && ui.button(t!("Log", "Nhật ký")).clicked()
+                                        {
                                             open = Some((s.id, Pane::Trace));
                                         }
                                         if t.status == Status::Blocked
                                             && !t.acknowledged
-                                            && ui.button("Xử lý").clicked()
+                                            && ui.button(t!("Handle", "Xử lý")).clicked()
                                         {
                                             open = Some((s.id, Pane::Chat))
                                         }
@@ -609,9 +691,9 @@ impl Desktop {
                                         {
                                             if ui
                                                 .button(if t.acknowledged {
-                                                    "Cần xem"
+                                                    t!("To review", "Cần xem")
                                                 } else {
-                                                    "Đã xem"
+                                                    t!("Seen", "Đã xem")
                                                 })
                                                 .clicked()
                                             {
@@ -620,9 +702,10 @@ impl Desktop {
                                             if ui.button("Diff").clicked() {
                                                 changes = Some((s.id, n));
                                             }
-                                            for (value, label) in
-                                                [(true, "Đạt"), (false, "Cần sửa")]
-                                            {
+                                            for (value, label) in [
+                                                (true, t!("Passed", "Đạt")),
+                                                (false, t!("Needs fixes", "Cần sửa")),
+                                            ] {
                                                 if ui
                                                     .selectable_label(
                                                         t.rating == Some(value),

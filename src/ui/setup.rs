@@ -232,7 +232,10 @@ impl Setup {
             anyhow::ensure!(
                 !cfg.apis.iter().any(|a| a.id == api.id)
                     && !cfg.connectors.iter().any(|c| c.id == api.id),
-                "ID kết nối đã được dùng"
+                t!(
+                    "That connection ID is already in use",
+                    "ID kết nối đã được dùng"
+                )
             );
             next.apis.push(api.clone());
         }
@@ -243,19 +246,28 @@ impl Setup {
             }
             anyhow::ensure!(
                 role.valid() && !role.model.starts_with('-'),
-                "ID model chưa hợp lệ · {}",
-                role.name
+                tf!(
+                    "The model ID is not valid · {}",
+                    "ID model chưa hợp lệ · {}",
+                    role.name
+                )
             );
             anyhow::ensure!(
                 next.providers().any(|p| p == role.engine),
-                "Kết nối đang tắt · {}",
-                role.engine.label()
+                tf!(
+                    "The connection is turned off · {}",
+                    "Kết nối đang tắt · {}",
+                    role.engine.label()
+                )
             );
             let index = next
                 .roles
                 .iter()
                 .position(|r| !r.private && r.name == role.name)
-                .context("Đội đã thay đổi, hãy mở lại thiết lập")?;
+                .context(t!(
+                    "The team has changed, please open setup again",
+                    "Đội đã thay đổi, hãy mở lại thiết lập"
+                ))?;
             let current = &mut next.roles[index];
             current.engine = role.engine;
             current.read_only = role.read_only;
@@ -274,7 +286,13 @@ impl Setup {
         match worker.result.try_recv() {
             Err(TryRecvError::Empty) => return,
             Ok(Ok(result)) => self.prepare(cfg, Some(result)),
-            _ => self.error = "Quét bị gián đoạn. Thử lại hoặc tự thiết lập.".into(),
+            _ => {
+                self.error = t!(
+                    "The scan was interrupted. Try again or set up manually.",
+                    "Quét bị gián đoạn. Thử lại hoặc tự thiết lập."
+                )
+                .into()
+            }
         }
         self.scan = None;
     }
@@ -284,17 +302,23 @@ impl Setup {
         let compact = ui.ctx().screen_rect().height() < 700.;
         ui.add_space(if compact { 4. } else { 28. });
         if self.adding_api {
-            if ui.button("Quay lại").clicked() {
+            if ui.button(t!("Back", "Quay lại")).clicked() {
                 self.adding_api = false;
                 return false;
             }
             ui.add_space(12.);
             title(
                 ui,
-                "Dùng model khác",
-                "Kết nối một máy chủ chat, rồi chọn model.",
+                t!("Use another model", "Dùng model khác"),
+                t!(
+                    "Connect a chat server, then choose a model.",
+                    "Kết nối một máy chủ chat, rồi chọn model."
+                ),
             );
-            if let Some(api) = self.api_form.show(ui, cfg, "Dùng model này") {
+            if let Some(api) = self
+                .api_form
+                .show(ui, cfg, t!("Use this model", "Dùng model này"))
+            {
                 self.draft_api = Some(api);
                 self.prepare(cfg, None);
             }
@@ -307,8 +331,11 @@ impl Setup {
         }
         title(
             ui,
-            "Thiết lập đội AI",
-            "Chọn một cách để bắt đầu. Bạn có thể đổi lại trong Đội ngũ AI.",
+            t!("Set up your AI team", "Thiết lập đội AI"),
+            t!(
+                "Choose how to start. You can change this later in AI team.",
+                "Chọn một cách để bắt đầu. Bạn có thể đổi lại trong Đội ngũ AI."
+            ),
         );
 
         // One primary action, chosen from what this machine can run right now.
@@ -319,9 +346,9 @@ impl Setup {
             ui.horizontal(|ui| {
                 for (i, provider) in PROVIDERS.iter().enumerate() {
                     let (icon, color, state) = if self.installed[i] {
-                        (Icon::Check, GREEN, "Đã tìm thấy CLI")
+                        (Icon::Check, GREEN, t!("CLI found", "Đã tìm thấy CLI"))
                     } else {
-                        (Icon::Close, GOLD, "Chưa tìm thấy CLI")
+                        (Icon::Close, GOLD, t!("CLI not found", "Chưa tìm thấy CLI"))
                     };
                     let (rect, _) = ui.allocate_exact_size(vec2(16., 20.), egui::Sense::hover());
                     icon.paint(ui, rect.center(), 15., color);
@@ -331,8 +358,8 @@ impl Setup {
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if ui
-                        .button("Kiểm tra lại")
-                        .on_hover_text("Tìm lại sau khi cài CLI")
+                        .button(t!("Check again", "Kiểm tra lại"))
+                        .on_hover_text(t!("Look again after installing a CLI", "Tìm lại sau khi cài CLI"))
                         .clicked()
                     {
                         self.installed = discovery::installed();
@@ -344,13 +371,13 @@ impl Setup {
                 ui.colored_label(
                     SECONDARY,
                     if ready {
-                        "Tạo đủ vai trò với model mặc định của CLI. Vào làm việc ngay."
+                        t!("Creates every role with your CLI's default model. Start working right away.", "Tạo đủ vai trò với model mặc định của CLI. Vào làm việc ngay.")
                     } else {
-                        "Cài Codex CLI hoặc Claude Code rồi kiểm tra lại, hoặc dùng model khác bên dưới."
+                        t!("Install Codex CLI or Claude Code and check again, or use another model below.", "Cài Codex CLI hoặc Claude Code rồi kiểm tra lại, hoặc dùng model khác bên dưới.")
                     },
                 );
                 ui.add_space(8.);
-                let label = "Dùng đội mặc định";
+                let label = t!("Use the default team", "Dùng đội mặc định");
                 let button = if ready {
                     primary(label)
                 } else {
@@ -363,9 +390,9 @@ impl Setup {
         ui.colored_label(
             MUTED,
             if self.first {
-                "Cách khác"
+                t!("Other ways", "Cách khác")
             } else {
-                "Chọn cách cập nhật"
+                t!("Choose how to update", "Chọn cách cập nhật")
             },
         );
         ui.add_space(2.);
@@ -373,8 +400,11 @@ impl Setup {
         if option(
             ui,
             Icon::Chat,
-            "Dùng model khác",
-            "Ollama, LM Studio, Gemini, OpenRouter hoặc máy chủ tương thích OpenAI",
+            t!("Use another model", "Dùng model khác"),
+            t!(
+                "Ollama, LM Studio, Gemini, OpenRouter or any OpenAI-compatible server",
+                "Ollama, LM Studio, Gemini, OpenRouter hoặc máy chủ tương thích OpenAI"
+            ),
             !ready && self.first,
             Icon::Right,
         ) {
@@ -385,8 +415,11 @@ impl Setup {
         if option(
             ui,
             Icon::Search,
-            "Quét và xem gợi ý",
-            "Đề xuất vai trò từ các phiên Codex và Claude trên máy này",
+            t!("Scan and see suggestions", "Quét và xem gợi ý"),
+            t!(
+                "Suggests roles from the Codex and Claude sessions on this machine",
+                "Đề xuất vai trò từ các phiên Codex và Claude trên máy này"
+            ),
             false,
             if self.scan_open { Icon::Up } else { Icon::Down },
         ) {
@@ -398,8 +431,11 @@ impl Setup {
         if option(
             ui,
             Icon::Settings,
-            "Tự thiết lập",
-            "Chọn AI, model và Effort cho từng vai trò",
+            t!("Set up manually", "Tự thiết lập"),
+            t!(
+                "Choose the AI, model and effort for each role",
+                "Chọn AI, model và Effort cho từng vai trò"
+            ),
             false,
             Icon::Right,
         ) {
@@ -413,7 +449,7 @@ impl Setup {
     fn scan_ui(&mut self, ui: &mut Ui) {
         card(LINE).show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.colored_label(SECONDARY, "NyxOS đọc tin nhắn bạn đã gửi và ID model trong các tệp JSONL gần đây. Chỉ phân tích trên máy, không gọi AI hay nhập hội thoại.");
+            ui.colored_label(SECONDARY, t!("NyxOS reads the messages you sent and the model IDs in recent JSONL files. Everything stays on this machine, with no AI calls and no imported conversations.", "NyxOS đọc tin nhắn bạn đã gửi và ID model trong các tệp JSONL gần đây. Chỉ phân tích trên máy, không gọi AI hay nhập hội thoại."));
             ui.add_space(6.);
             for (i, provider) in PROVIDERS.iter().enumerate() {
                 ui.horizontal(|ui| {
@@ -425,9 +461,9 @@ impl Setup {
             ui.horizontal_wrapped(|ui| {
                 if self.scan.is_some() {
                     ui.spinner();
-                    ui.label("Đang phân tích…");
-                    if ui.button("Dừng quét").clicked() { self.scan = None; }
-                } else if ui.add_enabled(self.sources.contains(&true), egui::Button::new("Bắt đầu quét")).clicked() {
+                    ui.label(t!("Analyzing…", "Đang phân tích…"));
+                    if ui.button(t!("Stop scan", "Dừng quét")).clicked() { self.scan = None; }
+                } else if ui.add_enabled(self.sources.contains(&true), egui::Button::new(t!("Start scan", "Bắt đầu quét"))).clicked() {
                     let sources = self.sources;
                     let cancel = Arc::new(AtomicBool::new(false));
                     let token = cancel.clone();
@@ -437,7 +473,7 @@ impl Setup {
                         result: background(ui.ctx(), move || Ok(discovery::scan(sources, &token))),
                     });
                 }
-                ui.small("Tối đa 48 tệp và 16 MiB mỗi nguồn.");
+                ui.small(t!("Up to 48 files and 16 MiB per source.", "Tối đa 48 tệp và 16 MiB mỗi nguồn."));
             });
             if !self.error.is_empty() {
                 ui.colored_label(RED, &self.error);
@@ -453,9 +489,9 @@ impl Setup {
             .collect();
         ui.label(
             egui::RichText::new(if self.stats.is_some() {
-                "Đội AI đề xuất"
+                t!("Suggested AI team", "Đội AI đề xuất")
             } else {
-                "Tự thiết lập đội AI"
+                t!("Set up your AI team manually", "Tự thiết lập đội AI")
             })
             .font(bold(20.)),
         );
@@ -466,15 +502,18 @@ impl Setup {
         if unmatched {
             ui.colored_label(
                 GOLD,
-                "Chưa đủ dữ liệu để gợi ý chuyên môn. Bạn có thể chọn thủ công.",
+                t!(
+                    "There is not enough data to suggest roles. You can choose them yourself.",
+                    "Chưa đủ dữ liệu để gợi ý chuyên môn. Bạn có thể chọn thủ công."
+                ),
             );
         }
         ui.colored_label(
             SECONDARY,
             if self.first {
-                "Bỏ chọn agent bạn chưa cần, có thể bật lại trong Kho agent. Để trống model để dùng mặc định của CLI."
+                t!("Clear the agents you don't need yet. You can turn them back on in the Agent library. Leave the model empty to use the CLI default.", "Bỏ chọn agent bạn chưa cần, có thể bật lại trong Kho agent. Để trống model để dùng mặc định của CLI.")
             } else {
-                "Chỉ các dòng bạn chọn được cập nhật cho phiên mới. Để trống model để dùng mặc định của CLI."
+                t!("Only the rows you select are updated for new sessions. Leave the model empty to use the CLI default.", "Chỉ các dòng bạn chọn được cập nhật cho phiên mới. Để trống model để dùng mặc định của CLI.")
             },
         );
         if let Some(api) = draft {
@@ -484,20 +523,24 @@ impl Setup {
             ui.horizontal_wrapped(|ui| {
                 for (i, s) in stats.iter().enumerate().filter(|(i, _)| self.sources[*i]) {
                     let limit = if s.limited {
-                        " · đã giới hạn"
+                        t!(" · limited", " · đã giới hạn")
                     } else {
                         ""
                     };
                     ui.colored_label(
                         ACCENT,
-                        format!(
+                        tf!(
+                            "{} · {} sessions · skipped {}{limit}   ",
                             "{} · {} phiên · bỏ qua {}{limit}   ",
                             PROVIDERS[i].label(),
                             s.total.count,
                             s.skipped
                         ),
                     )
-                    .on_hover_text("Mỗi phiên chỉ tính một lần cho từng chuyên môn.");
+                    .on_hover_text(t!(
+                        "Each session counts once per role.",
+                        "Mỗi phiên chỉ tính một lần cho từng chuyên môn."
+                    ));
                 }
             });
         }
@@ -505,8 +548,14 @@ impl Setup {
 
         ui.horizontal_wrapped(|ui| {
             if ui
-                .button("Dùng cấu hình Trực tiếp cho các dòng đã chọn")
-                .on_hover_text("Chép AI, model và Effort của dòng đầu tiên")
+                .button(t!(
+                    "Use the Direct configuration for selected rows",
+                    "Dùng cấu hình Trực tiếp cho các dòng đã chọn"
+                ))
+                .on_hover_text(t!(
+                    "Copies the AI, model and effort from the first row",
+                    "Chép AI, model và Effort của dòng đầu tiên"
+                ))
                 .clicked()
             {
                 let direct = self.rows[0].draft.clone();
@@ -516,7 +565,7 @@ impl Setup {
                     row.draft.effort.clone_from(&direct.effort);
                 }
             }
-            if !self.first && ui.button("Bỏ chọn tất cả").clicked() {
+            if !self.first && ui.button(t!("Clear all", "Bỏ chọn tất cả")).clicked() {
                 for row in &mut self.rows {
                     row.selected = false
                 }
@@ -531,14 +580,21 @@ impl Setup {
                 .spacing([12., 9.])
                 .min_row_height(29.)
                 .show(ui, |ui| {
-                    for name in ["Agent", "Gợi ý", "AI", "ID model", "Effort", "Từng dùng"] {
+                    for name in [
+                        "Agent",
+                        t!("Suggested", "Gợi ý"),
+                        "AI",
+                        t!("Model ID", "ID model"),
+                        "Effort",
+                        t!("Used before", "Từng dùng"),
+                    ] {
                         ui.colored_label(MUTED, name);
                     }
                     ui.end_row();
                     for (i, row) in self.rows.iter_mut().enumerate() {
                         let role = &mut row.draft;
                         let label = if role.name == DIRECT {
-                            "Trực tiếp"
+                            t!("Direct", "Trực tiếp")
                         } else {
                             &role.name
                         };
@@ -546,10 +602,12 @@ impl Setup {
                         ui.add_enabled(!required, egui::Checkbox::new(&mut row.selected, label))
                             .on_hover_text(&role.instructions);
                         if row.hits > 0 {
-                            ui.colored_label(GREEN, format!("{} phiên", row.hits));
+                            ui.colored_label(GREEN, tf!("{} sessions", "{} phiên", row.hits));
                         } else if essential(&role.name) {
-                            ui.small("Cơ bản")
-                                .on_hover_text("Cần cho điều phối và duyệt mã");
+                            ui.small(t!("Core", "Cơ bản")).on_hover_text(t!(
+                                "Needed for coordination and code review",
+                                "Cần cho điều phối và duyệt mã"
+                            ));
                         } else {
                             ui.small("—");
                         }
@@ -590,9 +648,9 @@ impl Setup {
                                         });
                                 }
                                 let hint = if role.engine.is_api() {
-                                    "ID model chat"
+                                    t!("Chat model ID", "ID model chat")
                                 } else {
-                                    "Mặc định"
+                                    t!("Default", "Mặc định")
                                 };
                                 if ui
                                     .add(
@@ -651,6 +709,7 @@ impl Desktop {
         let mut close = false;
         let mut back = false;
         let mut apply = false;
+        let review = !setup.rows.is_empty();
         egui::TopBottomPanel::top("setup-title")
             .frame(
                 Frame::NONE
@@ -663,10 +722,16 @@ impl Desktop {
                 ui.horizontal_centered(|ui| {
                     window::controls(ui);
                     ui.strong("NyxOS");
-                    ui.colored_label(MUTED, "Thiết lập đội");
+                    ui.colored_label(MUTED, t!("Set up team", "Thiết lập đội"));
+                    if !review {
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if language(ui, &mut self.engine.settings) {
+                                self.engine.save_config();
+                            }
+                        });
+                    }
                 });
             });
-        let review = !setup.rows.is_empty();
         if review || !setup.first {
             egui::TopBottomPanel::bottom("setup-footer")
                 .frame(Frame::NONE.fill(PANEL).inner_margin(14))
@@ -685,23 +750,23 @@ impl Desktop {
                     {
                         ui.colored_label(
                             GOLD,
-                            "Có CLI chưa tìm thấy. Cài và đăng nhập trước khi giao việc.",
+                            t!("A CLI was not found. Install it and sign in before assigning work.", "Có CLI chưa tìm thấy. Cài và đăng nhập trước khi giao việc."),
                         );
                     }
                     ui.horizontal(|ui| {
                         if review {
-                            back = ui.button("Quay lại").clicked();
+                            back = ui.button(t!("Back", "Quay lại")).clicked();
                         }
                         if !setup.first {
-                            close = ui.button("Hủy").clicked();
+                            close = ui.button(t!("Cancel", "Hủy")).clicked();
                         }
                         if review {
                             let n = setup.rows.iter().filter(|r| r.selected).count();
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                 apply = ui
-                                    .add_enabled(n > 0, primary("Áp dụng cho phiên mới"))
+                                    .add_enabled(n > 0, primary(t!("Apply to new sessions", "Áp dụng cho phiên mới")))
                                     .clicked();
-                                ui.colored_label(MUTED, format!("Đã chọn {n} agent"));
+                                ui.colored_label(MUTED, tf!("{n} agents selected", "Đã chọn {n} agent"));
                             });
                         }
                     });
@@ -755,7 +820,10 @@ impl Desktop {
                 Ok(cfg) => {
                     self.role = cfg.roles[0].clone();
                     self.engine.settings = cfg;
-                    self.note("Đã lưu đội cho các phiên mới");
+                    self.note(t!(
+                        "Team saved for new sessions",
+                        "Đã lưu đội cho các phiên mới"
+                    ));
                     close = true;
                 }
                 Err(e) => setup.error = e.to_string(),

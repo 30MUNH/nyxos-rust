@@ -64,17 +64,17 @@ pub(super) fn navigation(
 }
 fn group_title(s: &Session, today: NaiveDate) -> &'static str {
     if s.pinned {
-        return "Đã ghim";
+        return t!("Pinned", "Đã ghim");
     }
     let Some(date) = DateTime::from_timestamp_millis(s.updated) else {
-        return "Trước đó";
+        return t!("Earlier", "Trước đó");
     };
     match (today - date.with_timezone(&Local).date_naive()).num_days() {
-        ..=0 => "Hôm nay",
-        1 => "Hôm qua",
-        2..=6 => "7 ngày qua",
-        7..=29 => "30 ngày qua",
-        _ => "Trước đó",
+        ..=0 => t!("Today", "Hôm nay"),
+        1 => t!("Yesterday", "Hôm qua"),
+        2..=6 => t!("Last 7 days", "7 ngày qua"),
+        7..=29 => t!("Last 30 days", "30 ngày qua"),
+        _ => t!("Earlier", "Trước đó"),
     }
 }
 impl Desktop {
@@ -101,7 +101,11 @@ impl Desktop {
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if Icon::Panel
-                            .button(ui, "Thu thanh bên  ·  Ctrl+B", false)
+                            .button(
+                                ui,
+                                t!("Close sidebar  ·  Ctrl+B", "Thu thanh bên  ·  Ctrl+B"),
+                                false,
+                            )
                             .clicked()
                         {
                             self.side = false;
@@ -109,24 +113,36 @@ impl Desktop {
                     });
                 });
                 ui.add_space(10.);
-                if navigation(ui, Icon::Compose, "Phiên mới", "Ctrl+Shift+O", false) {
+                if navigation(
+                    ui,
+                    Icon::Compose,
+                    t!("New session", "Phiên mới"),
+                    "Ctrl+Shift+O",
+                    false,
+                ) {
                     self.begin(DIRECT)
                 }
                 self.search_bar(ui);
                 ui.add_space(7.);
-                if navigation(ui, Icon::Office, "Văn phòng", "", self.view == View::Office) {
+                if navigation(
+                    ui,
+                    Icon::Office,
+                    t!("Office", "Văn phòng"),
+                    "",
+                    self.view == View::Office,
+                ) {
                     self.view = View::Office;
                 }
                 if navigation(
                     ui,
                     Icon::Activity,
-                    "Hoạt động",
+                    t!("Activity", "Hoạt động"),
                     "",
                     self.view != View::Office && self.pane == Pane::Trace,
                 ) {
                     self.open_pane(Pane::Trace);
                 }
-                if navigation(ui, Icon::Labels, "Điều hành", "Ctrl+J", false) {
+                if navigation(ui, Icon::Labels, t!("Manage", "Điều hành"), "Ctrl+J", false) {
                     self.desk.page = Some(Page::Board);
                 }
                 ui.add_space(8.);
@@ -134,9 +150,9 @@ impl Desktop {
                     ui.add_space(3.);
                     ui.label(
                         RichText::new(if self.by_project {
-                            "Theo dự án"
+                            t!("By project", "Theo dự án")
                         } else {
-                            "Các phiên"
+                            t!("Sessions", "Các phiên")
                         })
                         .font(bold(13.))
                         .color(MUTED),
@@ -144,9 +160,9 @@ impl Desktop {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.spacing_mut().item_spacing.x = 0.;
                         let label = if self.by_project {
-                            "Xem theo thời gian"
+                            t!("View by time", "Xem theo thời gian")
                         } else {
-                            "Nhóm theo dự án"
+                            t!("Group by project", "Nhóm theo dự án")
                         };
                         let toggle = if self.by_project {
                             Icon::Clock
@@ -158,7 +174,7 @@ impl Desktop {
                         }
                         let filter = Icon::Filter.button(
                             ui,
-                            "Lọc theo nhà cung cấp",
+                            t!("Filter by provider", "Lọc theo nhà cung cấp"),
                             self.provider.is_some(),
                         );
                         let id = ui.make_persistent_id("choose-provider");
@@ -173,7 +189,11 @@ impl Desktop {
                             |ui| {
                                 ui.vertical(|ui| {
                                     ui.set_min_width(120.);
-                                    ui.selectable_value(&mut self.provider, None, "Tất cả");
+                                    ui.selectable_value(
+                                        &mut self.provider,
+                                        None,
+                                        t!("All", "Tất cả"),
+                                    );
                                     for provider in Provider::BUILTINS {
                                         ui.selectable_value(
                                             &mut self.provider,
@@ -248,13 +268,16 @@ impl Desktop {
                             ui.colored_label(
                                 MUTED,
                                 if self.engine.sessions.is_empty() {
-                                    "Các phiên mới sẽ xuất hiện ở đây."
+                                    t!(
+                                        "New sessions will appear here.",
+                                        "Các phiên mới sẽ xuất hiện ở đây."
+                                    )
                                 } else {
-                                    "Không tìm thấy phiên phù hợp."
+                                    t!("No matching sessions.", "Không tìm thấy phiên phù hợp.")
                                 },
                             );
                             if (!query.is_empty() || self.provider.is_some())
-                                && ui.link("Xóa bộ lọc").clicked()
+                                && ui.link(t!("Clear filters", "Xóa bộ lọc")).clicked()
                             {
                                 self.provider = None;
                                 self.search.clear();
@@ -270,7 +293,7 @@ impl Desktop {
                                     ui.add_space(7.);
                                     ui.horizontal(|ui| {
                                         ui.add_space(3.);
-                                        if title == "Đã ghim" {
+                                        if title == t!("Pinned", "Đã ghim") {
                                             let (r, _) = ui.allocate_exact_size(
                                                 vec2(13., 16.),
                                                 egui::Sense::hover(),
@@ -289,7 +312,7 @@ impl Desktop {
                 if navigation(
                     ui,
                     Icon::Team,
-                    "Đội ngũ AI",
+                    t!("AI team", "Đội ngũ AI"),
                     &self
                         .engine
                         .settings
@@ -303,17 +326,23 @@ impl Desktop {
                     self.team = true
                 }
                 ui.horizontal(|ui| {
-                    if Icon::Settings.button(ui, "Cài đặt", false).clicked() {
+                    if Icon::Settings
+                        .button(ui, t!("Settings", "Cài đặt"), false)
+                        .clicked()
+                    {
                         self.settings = true;
                     }
-                    if ui.add(egui::Button::new("Cài đặt").frame(false)).clicked() {
+                    if ui
+                        .add(egui::Button::new(t!("Settings", "Cài đặt")).frame(false))
+                        .clicked()
+                    {
                         self.settings = true;
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if Icon::Chart
                             .button(
                                 ui,
-                                "Đo lường",
+                                t!("Metrics", "Đo lường"),
                                 self.view != View::Office && self.pane == Pane::Stats,
                             )
                             .clicked()
@@ -347,13 +376,16 @@ impl Desktop {
                             .id("search".into())
                             .desired_width(w)
                             .font(egui::TextStyle::Button)
-                            .hint_text("Tìm phiên…")
+                            .hint_text(t!("Find a session…", "Tìm phiên…"))
                             .frame(false),
                     );
 
                     if empty {
                         ui.label(RichText::new("Ctrl+K").size(12.).color(MUTED));
-                    } else if Icon::Close.button(ui, "Xóa tìm kiếm", false).clicked() {
+                    } else if Icon::Close
+                        .button(ui, t!("Clear search", "Xóa tìm kiếm"), false)
+                        .clicked()
+                    {
                         self.search.clear();
                         edit.request_focus();
                     }
@@ -365,7 +397,7 @@ impl Desktop {
         let mut order = Vec::new();
         for index in rows {
             let path = &self.engine.sessions[index].cwd;
-            let dir = if compact(path) == "Không thư mục" {
+            let dir = if compact(path) == t!("No folder", "Không thư mục") {
                 PathBuf::new()
             } else {
                 path.clone()
@@ -378,7 +410,7 @@ impl Desktop {
         }
         for dir in order {
             let title = if dir.as_os_str().is_empty() {
-                "Không thư mục".to_owned()
+                t!("No folder", "Không thư mục").to_owned()
             } else {
                 compact(&dir)
             };
@@ -396,7 +428,10 @@ impl Desktop {
             .id_salt((&dir, self.search.is_empty()))
             .default_open(true)
             .show(ui, |ui| {
-                if ui.small_button("+  Phiên tại đây").clicked() {
+                if ui
+                    .small_button(t!("+  New session here", "+  Phiên tại đây"))
+                    .clicked()
+                {
                     self.begin(DIRECT);
                     self.path = dir.display().to_string();
                 }
@@ -424,7 +459,7 @@ impl Desktop {
             ui,
             button,
             ui.make_persistent_id(("more", id)),
-            "Tùy chọn phiên",
+            t!("Session options", "Tùy chọn phiên"),
         );
         let menu = ui.make_persistent_id(("options", id));
         if row.secondary_clicked() || more.clicked() {
@@ -491,7 +526,7 @@ impl Desktop {
                 title,
                 session.role.engine.label(),
                 dialogs::role_label(&session.role),
-                session.status_label("Sẵn sàng"),
+                session.status_label(t!("Ready", "Sẵn sàng")),
                 session.cwd.display()
             ))
             .clicked();
@@ -508,11 +543,15 @@ impl Desktop {
             |ui| {
                 ui.set_min_width(124.);
                 let s = &mut self.engine.sessions[i];
-                if ui.button("Đổi tên      F2").clicked() {
+                if ui.button(t!("Rename      F2", "Đổi tên      F2")).clicked() {
                     self.rename = Some(Rename::new(i, s));
                 }
                 if ui
-                    .button(if s.pinned { "Bỏ ghim" } else { "Ghim phiên" })
+                    .button(if s.pinned {
+                        t!("Unpin", "Bỏ ghim")
+                    } else {
+                        t!("Pin session", "Ghim phiên")
+                    })
                     .clicked()
                 {
                     s.pinned = !s.pinned;

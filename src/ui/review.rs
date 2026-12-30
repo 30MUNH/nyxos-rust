@@ -35,9 +35,10 @@ impl Desktop {
         let result = match rx.try_recv() {
             Ok(res) => res,
             Err(std::sync::mpsc::TryRecvError::Empty) => return,
-            Err(_) => Err(anyhow::anyhow!(
+            Err(_) => Err(anyhow::anyhow!(t!(
+                "Check the Git state before trying again.",
                 "Kiểm tra trạng thái Git trước khi thử lại."
-            )),
+            ))),
         };
         self.applying = None;
         match result {
@@ -45,16 +46,20 @@ impl Desktop {
                 if self.review.session == Some(id) && self.review.source {
                     self.review = Review::default();
                 }
-                self.note(format!(
+                self.note(tf!(
+                    "#{id} · Git applied the changes. Reload the diff to check.",
                     "#{id} · Git đã áp dụng thay đổi. Tải lại diff để kiểm tra."
                 ));
             }
-            Err(e) => self.error(e.context(format!("Phiên #{id}"))),
+            Err(e) => self.error(e.context(tf!("Session #{id}", "Phiên #{id}"))),
         }
     }
     pub(super) fn review_ui(&mut self, ui: &mut egui::Ui) {
         let Some(i) = self.engine.selected() else {
-            ui.label("Chọn phiên để xem thay đổi.");
+            ui.label(t!(
+                "Choose a session to see its changes.",
+                "Chọn phiên để xem thay đổi."
+            ));
             return;
         };
         let s = &self.engine.sessions[i];
@@ -72,7 +77,10 @@ impl Desktop {
             .as_ref()
             .map_or("HEAD", |tree| tree.base.as_str());
         if let Some((pending, _)) = &self.applying {
-            ui.small(format!("Đang kiểm tra và áp dụng patch #{pending}…"));
+            ui.small(tf!(
+                "Checking and applying patch #{pending}…",
+                "Đang kiểm tra và áp dụng patch #{pending}…"
+            ));
         }
         if let Some(rx) = &r.request {
             if let Ok(result) = rx.try_recv() {
@@ -87,7 +95,7 @@ impl Desktop {
                     Err(err) => r.issue = err.to_string(),
                 }
             } else {
-                ui.small("Đang đọc Git…");
+                ui.small(t!("Reading Git…", "Đang đọc Git…"));
             }
         }
         ui.horizontal_wrapped(|ui| {
@@ -111,7 +119,7 @@ impl Desktop {
             if ui
                 .add_enabled(
                     r.request.is_none() && self.applying.is_none(),
-                    egui::Button::new("Tải diff Git"),
+                    egui::Button::new(t!("Load Git diff", "Tải diff Git")),
                 )
                 .clicked()
             {
@@ -124,9 +132,9 @@ impl Desktop {
             }
             egui::ComboBox::from_id_salt("turn")
                 .selected_text(if r.source {
-                    "Thư mục hiện tại".to_string()
+                    t!("Current folder", "Thư mục hiện tại").to_string()
                 } else {
-                    format!("Lượt {}", r.slot.map_or(0, |n| n + 1))
+                    tf!("Turn {}", "Lượt {}", r.slot.map_or(0, |n| n + 1))
                 })
                 .show_ui(ui, |ui| {
                     for (n, t) in s.turns.iter().enumerate().rev() {
@@ -146,7 +154,7 @@ impl Desktop {
                         }
                     }
                 });
-            if ui.button("Mở VS Code").clicked() {
+            if ui.button(t!("Open VS Code", "Mở VS Code")).clicked() {
                 open_code(&s.cwd);
             }
         });
@@ -172,9 +180,15 @@ impl Desktop {
         if files.is_empty() {
             ui.add_space(16.);
             ui.label(if r.source {
-                "Git không có thay đổi để duyệt."
+                t!(
+                    "Git has no changes to review.",
+                    "Git không có thay đổi để duyệt."
+                )
             } else {
-                "Lượt này chưa có diff. Bấm Tải diff Git để kiểm tra thư mục."
+                t!(
+                    "This turn has no diff. Click Load Git diff to check the folder.",
+                    "Lượt này chưa có diff. Bấm Tải diff Git để kiểm tra thư mục."
+                )
             });
             if let Some(t) = turn {
                 egui::ScrollArea::vertical().show(ui, |ui| {
@@ -192,27 +206,33 @@ impl Desktop {
             return;
         }
         if let Some(t) = turn {
-            ui.collapsing("Lệnh và kết quả kiểm tra của lượt", |ui| {
-                egui::ScrollArea::vertical()
-                    .id_salt("review-tools")
-                    .max_height(100.)
-                    .show(ui, |ui| {
-                        for e in t
-                            .entries
-                            .iter()
-                            .filter(|e| matches!(e.kind.as_str(), "tool" | "running" | "error"))
-                        {
-                            ui.add(
-                                egui::Label::new(RichText::new(&e.text).monospace().size(12.5))
-                                    .wrap(),
-                            );
-                        }
-                    });
-            });
+            ui.collapsing(
+                t!(
+                    "This turn's commands and test results",
+                    "Lệnh và kết quả kiểm tra của lượt"
+                ),
+                |ui| {
+                    egui::ScrollArea::vertical()
+                        .id_salt("review-tools")
+                        .max_height(100.)
+                        .show(ui, |ui| {
+                            for e in t
+                                .entries
+                                .iter()
+                                .filter(|e| matches!(e.kind.as_str(), "tool" | "running" | "error"))
+                            {
+                                ui.add(
+                                    egui::Label::new(RichText::new(&e.text).monospace().size(12.5))
+                                        .wrap(),
+                                );
+                            }
+                        });
+                },
+            );
         }
         r.file = r.file.min(files.len() - 1);
         ui.horizontal_wrapped(|ui| {
-            ui.label(format!("{} tệp", files.len()));
+            ui.label(tf!("{} files", "{} tệp", files.len()));
             egui::ComboBox::from_id_salt("file")
                 .width(260.)
                 .selected_text(filename(files[r.file].1))
@@ -235,10 +255,16 @@ impl Desktop {
                 && r.request.is_none()
                 && self.applying.is_none()
             {
-                if ui.button("Áp dụng về gốc").clicked() {
+                if ui
+                    .button(t!("Apply to original", "Áp dụng về gốc"))
+                    .clicked()
+                {
                     r.confirm = Some(false);
                 }
-                if ui.button("Hoàn tác tại worktree").clicked() {
+                if ui
+                    .button(t!("Undo in worktree", "Hoàn tác tại worktree"))
+                    .clicked()
+                {
                     r.confirm = Some(true);
                 }
             }
@@ -255,12 +281,18 @@ impl Desktop {
                 ui.colored_label(
                     GOLD,
                     if reverse {
-                        "Hoàn tác tệp này trong worktree?"
+                        t!(
+                            "Undo this file in the worktree?",
+                            "Hoàn tác tệp này trong worktree?"
+                        )
                     } else {
-                        "Ghi patch tệp này vào dự án gốc?"
+                        t!(
+                            "Write this file's patch to the original project?",
+                            "Ghi patch tệp này vào dự án gốc?"
+                        )
                     },
                 );
-                if ui.button("Xác nhận").clicked() {
+                if ui.button(t!("Confirm", "Xác nhận")).clicked() {
                     let dir = s.cwd.clone();
                     let patch = raw.to_owned();
                     let file = file.to_owned();
@@ -272,7 +304,7 @@ impl Desktop {
                     ));
                     r.confirm = None;
                 }
-                if ui.button("Hủy").clicked() {
+                if ui.button(t!("Cancel", "Hủy")).clicked() {
                     r.confirm = None;
                 }
             });
@@ -315,7 +347,7 @@ impl Desktop {
                                     .extend()
                                     .sense(egui::Sense::click()),
                                 )
-                                .on_hover_text("Góp ý dòng này")
+                                .on_hover_text(t!("Comment on this line", "Góp ý dòng này"))
                                 .clicked()
                             {
                                 let start = if ui.input(|input| input.modifiers.shift) {
@@ -327,7 +359,8 @@ impl Desktop {
                                 let (lo, hi) = (start.min(n), start.max(n));
                                 r.range = Some((lo, hi));
                                 let excerpt = lines[lo..=hi.min(lo + 12)].join("\n");
-                                r.selected_line = format!(
+                                r.selected_line = tf!(
+                                    "{} · diff lines {}–{} · {}",
                                     "{} · dòng diff {}–{} · {}",
                                     filename(files[r.file].1),
                                     lo + 1,
@@ -341,7 +374,10 @@ impl Desktop {
         ui.add(
             egui::Label::new(
                 RichText::new(if r.selected_line.is_empty() {
-                    "Chọn dòng · Shift + nhấp để chọn cả đoạn"
+                    t!(
+                        "Choose a line · Shift + click to select a range",
+                        "Chọn dòng · Shift + nhấp để chọn cả đoạn"
+                    )
                 } else {
                     &r.selected_line
                 })
@@ -353,11 +389,14 @@ impl Desktop {
         ui.horizontal(|ui| {
             ui.add(
                 egui::TextEdit::singleline(&mut r.comment)
-                    .hint_text("Yêu cầu chỉnh sửa…")
+                    .hint_text(t!("Describe the change you want…", "Yêu cầu chỉnh sửa…"))
                     .desired_width((ui.available_width() - 192.).max(50.)),
             );
             if ui
-                .add_enabled(!r.comment.trim().is_empty(), egui::Button::new("Thêm"))
+                .add_enabled(
+                    !r.comment.trim().is_empty(),
+                    egui::Button::new(t!("Add", "Thêm")),
+                )
                 .clicked()
             {
                 r.batch
@@ -369,14 +408,14 @@ impl Desktop {
             draft = ui
                 .add_enabled(
                     !r.comment.trim().is_empty() || !r.batch.is_empty(),
-                    egui::Button::new("Soạn chung"),
+                    egui::Button::new(t!("Compose together", "Soạn chung")),
                 )
                 .clicked();
         });
         let mut remove = None;
         ui.horizontal_wrapped(|ui| {
             if !r.batch.is_empty() {
-                ui.menu_button(format!("{} nhận xét", r.batch.len()), |ui| {
+                ui.menu_button(tf!("{} comments", "{} nhận xét", r.batch.len()), |ui| {
                     egui::ScrollArea::vertical()
                         .max_height(210.)
                         .show(ui, |ui| {
@@ -384,7 +423,7 @@ impl Desktop {
                             for (n, note) in r.batch.iter().enumerate() {
                                 ui.push_id(n, |ui| {
                                     ui.label(note);
-                                    if ui.small_button("Bỏ").clicked() {
+                                    if ui.small_button(t!("Remove", "Bỏ")).clicked() {
                                         remove = Some(n)
                                     }
                                 });
@@ -392,7 +431,10 @@ impl Desktop {
                         });
                 });
                 if ui
-                    .add_enabled(r.comment.trim().is_empty(), primary("Gửi một lượt"))
+                    .add_enabled(
+                        r.comment.trim().is_empty(),
+                        primary(t!("Send in one turn", "Gửi một lượt")),
+                    )
                     .clicked()
                 {
                     match self.engine.enqueue(id, r.batch.join("\n\n"), vec![]) {

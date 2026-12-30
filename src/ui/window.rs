@@ -75,22 +75,25 @@ pub(super) fn controls(ui: &mut Ui) {
     let full = fullscreen(ui.ctx());
     let maximized = ui.input(|i| i.viewport().maximized.unwrap_or(false));
     let green_label = if full {
-        "Thoát toàn màn hình  ·  F11"
+        t!("Leave full screen  ·  F11", "Thoát toàn màn hình  ·  F11")
     } else if maximized {
-        "Khôi phục kích thước cửa sổ"
+        t!("Restore window size", "Khôi phục kích thước cửa sổ")
     } else {
-        "Phóng to cửa sổ  ·  F11 để toàn màn hình"
+        t!(
+            "Maximize window  ·  F11 for full screen",
+            "Phóng to cửa sổ  ·  F11 để toàn màn hình"
+        )
     };
     let buttons = [
         (
             Control::Close,
             Color32::from_rgb(255, 95, 87),
-            "Đóng cửa sổ",
+            t!("Close window", "Đóng cửa sổ"),
         ),
         (
             Control::Minimize,
             Color32::from_rgb(255, 189, 46),
-            "Thu nhỏ cửa sổ",
+            t!("Minimize window", "Thu nhỏ cửa sổ"),
         ),
         (
             Control::Maximize,

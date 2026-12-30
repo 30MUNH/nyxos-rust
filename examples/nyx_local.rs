@@ -15,21 +15,24 @@ fn run() -> Result<()> {
     let input = adapter::request()?;
     ensure!(
         input.permission == "read-only" && input.images.is_empty(),
-        "Adapter này chỉ hỗ trợ hội thoại văn bản, chỉ đọc"
+        "This adapter only supports read-only text chat"
     );
-    ensure!(!input.model.is_empty(), "Chọn model cho máy chủ cục bộ");
+    ensure!(
+        !input.model.is_empty(),
+        "Choose a model for the local server"
+    );
     let port = std::env::var("NYX_LOCAL_PORT")
         .unwrap_or_else(|_| "11434".into())
         .parse::<u16>()?;
-    let home = std::env::home_dir().context("Thiếu thư mục người dùng")?;
-    ensure!(home.is_absolute(), "Cần HOME tuyệt đối");
+    let home = std::env::home_dir().context("The home folder is missing")?;
+    ensure!(home.is_absolute(), "HOME must be an absolute path");
     ensure!(
         input
             .provider
             .bytes()
             .all(|c| c.is_ascii_alphanumeric() || b"_-".contains(&c))
             && !input.provider.is_empty(),
-        "Sai ID nhà cung cấp"
+        "The provider ID is wrong"
     );
     let state = std::env::var_os("NYX_LOCAL_STATE")
         .map(PathBuf::from)
@@ -41,7 +44,7 @@ fn run() -> Result<()> {
         });
     ensure!(
         state.is_absolute(),
-        "NYX_LOCAL_STATE cần đường dẫn tuyệt đối"
+        "NYX_LOCAL_STATE must be an absolute path"
     );
     let folder = state.join(input.provider);
     store::private_dir(&folder)?;
@@ -62,7 +65,10 @@ fn run() -> Result<()> {
     } else {
         vec![]
     };
-    ensure!(history.len().is_multiple_of(2), "Lịch sử thiếu lượt");
+    ensure!(
+        history.len().is_multiple_of(2),
+        "The history is missing a turn"
+    );
     let mut messages = vec![];
     if !input.instructions.is_empty() {
         messages.push(json!({"role":"system","content":input.instructions}));
@@ -104,23 +110,23 @@ fn run() -> Result<()> {
         .context("stdin")?
         .write_all(body.to_string().as_bytes())?;
     let out = child.wait_with_output()?;
-    ensure!(out.status.success(), "Kiểm tra curl và cổng máy chủ {port}");
+    ensure!(out.status.success(), "Check curl and server port {port}");
     let response = std::str::from_utf8(&out.stdout)?;
     let (body, status) = response
         .rsplit_once('\n')
-        .context("Thiếu trạng thái HTTP")?;
+        .context("HTTP status is missing")?;
     let status = status.parse::<u16>()?;
     if matches!(status, 401 | 403) {
         return Event::Error {
             code: &status.to_string(),
-            message: "Máy chủ từ chối truy cập",
+            message: "The server denied access",
         }
         .send();
     }
     if status == 429 {
         return Event::Error {
             code: "429",
-            message: "Máy chủ cục bộ đang giới hạn yêu cầu",
+            message: "The local server is limiting requests",
         }
         .send();
     }
@@ -136,15 +142,20 @@ fn run() -> Result<()> {
             .unwrap_or_else(|| status.to_string());
         return Event::Error {
             code: &code,
-            message: error["message"].as_str().unwrap_or("Máy chủ báo lỗi"),
+            message: error["message"]
+                .as_str()
+                .unwrap_or("The server reported an error"),
         }
         .send();
     }
-    ensure!((200..300).contains(&status), "Máy chủ trả HTTP {status}");
+    ensure!(
+        (200..300).contains(&status),
+        "The server returned HTTP {status}"
+    );
     let text = data["choices"][0]["message"]["content"]
         .as_str()
         .filter(|t| !t.trim().is_empty())
-        .context("Thiếu nội dung trả lời")?;
+        .context("The answer is missing")?;
     let usage = &data["usage"];
     let tokens = usage["prompt_tokens"]
         .as_u64()

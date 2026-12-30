@@ -36,7 +36,10 @@ pub fn private_dir(dir: &Path) -> Result<()> {
     fs::create_dir_all(dir)?;
     ensure!(
         !platform::is_link(dir) && dir.is_dir(),
-        "Thư mục dữ liệu không hợp lệ"
+        t!(
+            "The data folder is not valid",
+            "Thư mục dữ liệu không hợp lệ"
+        )
     );
     #[cfg(unix)]
     fs::set_permissions(dir, fs::Permissions::from_mode(0o700))?;
@@ -44,10 +47,13 @@ pub fn private_dir(dir: &Path) -> Result<()> {
 }
 pub(crate) fn read<T: DeserializeOwned>(path: &Path) -> Result<T> {
     serde_json::from_reader(BufReader::new(platform::open_file(path, false)?))
-        .with_context(|| format!("Đọc {}", path.display()))
+        .with_context(|| tf!("Read {}", "Đọc {}", path.display()))
 }
 pub fn atomic(path: &Path, data: &[u8]) -> Result<()> {
-    let mut temp = NamedTempFile::new_in(path.parent().context("Thiếu thư mục")?)?;
+    let mut temp = NamedTempFile::new_in(
+        path.parent()
+            .context(t!("The folder is missing", "Thiếu thư mục"))?,
+    )?;
     temp.write_all(data)?;
     temp.as_file().sync_all()?;
     temp.persist(path)?;
@@ -67,8 +73,10 @@ impl Store {
     pub fn open(dir: PathBuf) -> Result<Self> {
         private_dir(&dir)?;
         let lock = platform::open_file(&dir.join("instance.lock"), true)?;
-        lock.try_lock()
-            .context("NyxOS Rust đang dùng thư mục dữ liệu này")?;
+        lock.try_lock().context(t!(
+            "NyxOS Rust is already using this data folder",
+            "NyxOS Rust đang dùng thư mục dữ liệu này"
+        ))?;
         for sub in ["sessions", "files", "scratch"] {
             private_dir(&dir.join(sub))?;
         }
@@ -83,8 +91,12 @@ impl Store {
         Ok(path)
     }
     pub fn cwd(&self, path: &Path) -> Result<PathBuf> {
-        let cwd = platform::canonicalize(path).context("Không tìm thấy thư mục dự án")?;
-        let user = std::env::home_dir().context("Thiếu thư mục người dùng")?;
+        let cwd = platform::canonicalize(path).context(t!(
+            "The project folder was not found",
+            "Không tìm thấy thư mục dự án"
+        ))?;
+        let user = std::env::home_dir()
+            .context(t!("The home folder is missing", "Thiếu thư mục người dùng"))?;
         let legacy = [
             "van-phong-AI",
             ".local/share/agent-dashboard",
@@ -98,13 +110,19 @@ impl Store {
                     let target = platform::canonicalize(&target).unwrap_or(target);
                     !cwd.starts_with(&target) && !target.starts_with(&cwd)
                 }),
-            "Thư mục trùng hoặc bao gồm NyxOS gốc"
+            t!(
+                "The folder is the same as, or contains, the original NyxOS",
+                "Thư mục trùng hoặc bao gồm NyxOS gốc"
+            )
         );
         ensure!(
             cwd.starts_with(self.dir.join("scratch"))
                 || cwd.starts_with(self.dir.join("imported/scratch"))
                 || !(cwd.starts_with(&self.dir) || self.dir.starts_with(&cwd)),
-            "Chọn thư mục ngoài vùng dữ liệu ứng dụng"
+            t!(
+                "Choose a folder outside the app's data area",
+                "Chọn thư mục ngoài vùng dữ liệu ứng dụng"
+            )
         );
         Ok(cwd)
     }
@@ -122,7 +140,10 @@ impl Store {
                 .first()
                 .is_some_and(|r| r.name == crate::model::DIRECT)
                 && cfg.roles.iter().chain(&cfg.disabled).all(|r| r.valid()),
-            "Cấu hình đội không hợp lệ"
+            t!(
+                "The team configuration is not valid",
+                "Cấu hình đội không hợp lệ"
+            )
         );
         Ok(cfg)
     }
@@ -149,7 +170,11 @@ impl Store {
             let mut s = match read::<Session>(&path) {
                 Ok(s) if path.ends_with(format!("{}.json", s.id)) && s.role.valid() => s,
                 _ => {
-                    warnings.push(format!("Lỗi đọc phiên {}", path.display()));
+                    warnings.push(tf!(
+                        "Session {} could not be read",
+                        "Lỗi đọc phiên {}",
+                        path.display()
+                    ));
                     continue;
                 }
             };

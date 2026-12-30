@@ -21,7 +21,8 @@ fn access_notice(engine: &Engine, id: u64, status: &Status) -> Option<String> {
     }
     let session = &engine.sessions[engine.index(id)?];
     let issue = session.turns[session.blocked()?].access_issue()?;
-    Some(format!(
+    Some(tf!(
+        "#{id} · {} · {} · Queue paused",
         "#{id} · {} · {} · Hàng chờ tạm dừng",
         session.role.engine.label(),
         issue.label()
@@ -38,7 +39,10 @@ impl Desktop {
                 .iter()
                 .find_map(|(id, status)| access_notice(&self.engine, *id, status))
         {
-            self.note(format!("{message} · Ctrl+J → Cần xử lý"));
+            self.note(tf!(
+                "{message} · Ctrl+J → Needs attention",
+                "{message} · Ctrl+J → Cần xử lý"
+            ));
         }
     }
     pub(super) fn persist(&mut self) {
@@ -122,12 +126,12 @@ impl Desktop {
                     ctx.send_viewport_cmd(ViewportCommand::RequestUserAttention(
                         egui::UserAttentionType::Informational,
                     ));
-                    self.note(format!("{count} cập nhật · {body}"));
+                    self.note(tf!("{count} updates · {body}", "{count} cập nhật · {body}"));
                 }
                 #[cfg(unix)]
                 {
                     state.notice = Some(background(ctx, move || {
-                        let title = format!("NyxOS · {count} cập nhật");
+                        let title = tf!("NyxOS · {count} updates", "NyxOS · {count} cập nhật");
                         #[cfg(target_os = "macos")]
                         let mut cmd = {
                             let mut cmd = std::process::Command::new("/usr/bin/osascript");
@@ -149,7 +153,13 @@ impl Desktop {
                             cmd
                         };
                         let out = crate::process::output(cmd.arg(title).arg(body), 6)?;
-                        anyhow::ensure!(out.status.success(), "Không gửi được thông báo desktop");
+                        anyhow::ensure!(
+                            out.status.success(),
+                            t!(
+                                "The desktop notification could not be sent",
+                                "Không gửi được thông báo desktop"
+                            )
+                        );
                         Ok(())
                     }));
                 }
@@ -160,7 +170,10 @@ impl Desktop {
         let mut resume = None;
         let mut dismiss = None;
         let mut open = None;
-        ui.label("Kiểm tra nhật ký và tệp đã thay đổi trước khi gửi lại lệnh bị gián đoạn.");
+        ui.label(t!(
+            "Check the log and changed files before sending an interrupted request again.",
+            "Kiểm tra nhật ký và tệp đã thay đổi trước khi gửi lại lệnh bị gián đoạn."
+        ));
         ui.separator();
         egui::ScrollArea::vertical().show(ui, |ui| {
             let mut empty = true;
@@ -172,7 +185,8 @@ impl Desktop {
                 {
                     empty = false;
                     if ui
-                        .button(format!(
+                        .button(tf!(
+                            "#{} · Open draft   {}",
                             "#{} · Mở nháp   {}",
                             s.id,
                             context::truncate(s.display(), 68)
@@ -186,7 +200,8 @@ impl Desktop {
                     empty = false;
                     ui.push_id((i, n), |ui| {
                         ui.label(
-                            RichText::new(format!(
+                            RichText::new(tf!(
+                                "#{} · {}   ·   Turn {}   ·   {}s",
                                 "#{} · {}   ·   Lượt {}   ·   {}s",
                                 s.id,
                                 s.role.name,
@@ -197,10 +212,10 @@ impl Desktop {
                         );
                         ui.label(context::truncate(&t.text, 280));
                         ui.horizontal_wrapped(|ui| {
-                            if ui.button("Xem nhật ký").clicked() {
+                            if ui.button(t!("View log", "Xem nhật ký")).clicked() {
                                 open = Some((s.id, Pane::Trace));
                             }
-                            if ui.button("Mở phiên").clicked() {
+                            if ui.button(t!("Open session", "Mở phiên")).clicked() {
                                 open = Some((s.id, Pane::Chat));
                             }
                             let free = self
@@ -208,13 +223,19 @@ impl Desktop {
                                 .get(&s.id)
                                 .is_none_or(|d| d.text.is_empty() && d.files.is_empty());
                             if ui
-                                .add_enabled(free, egui::Button::new("Chép về nháp"))
-                                .on_disabled_hover_text("Phiên đã có nháp")
+                                .add_enabled(
+                                    free,
+                                    egui::Button::new(t!("Copy to draft", "Chép về nháp")),
+                                )
+                                .on_disabled_hover_text(t!(
+                                    "This session already has a draft",
+                                    "Phiên đã có nháp"
+                                ))
                                 .clicked()
                             {
                                 resume = Some((i, n));
                             }
-                            if ui.button("Đã xử lý").clicked() {
+                            if ui.button(t!("Mark as handled", "Đã xử lý")).clicked() {
                                 dismiss = Some((i, n));
                             }
                         });
@@ -223,7 +244,13 @@ impl Desktop {
                 }
             }
             if empty {
-                ui.colored_label(MUTED, "Chưa có nháp hoặc lượt bị gián đoạn.");
+                ui.colored_label(
+                    MUTED,
+                    t!(
+                        "No drafts or interrupted turns.",
+                        "Chưa có nháp hoặc lượt bị gián đoạn."
+                    ),
+                );
             }
         });
         if let Some((i, n)) = resume {
@@ -297,18 +324,23 @@ mod tests {
         let _ = render(&mut desktop);
         let text = render(&mut desktop);
         for label in [
-            "Codex · Cần đăng nhập lại",
-            "Tạm dừng hàng chờ",
+            t!("Codex · Sign-in needed", "Codex · Cần đăng nhập lại"),
+            t!("Queue paused", "Hàng chờ tạm dừng"),
             "codex login",
-            "Thử lại",
-            "Bỏ lượt",
-            "Kết nối AI",
+            t!("Retry", "Thử lại"),
+            t!("Skip turn", "Bỏ lượt"),
+            t!("AI connections", "Kết nối AI"),
         ] {
             assert!(text.contains(label), "{label} not in {text}");
         }
-        assert!(!text.contains("Giờ đặt lại") && !text.contains("Chờ hạn mức"));
+        assert!(
+            !text.contains(t!("Resets", "Giờ đặt lại"))
+                && !text.contains(t!("Waiting for limit", "Chờ hạn mức"))
+        );
         let notice = access_notice(&desktop.engine, id, &Status::Blocked).unwrap();
-        assert!(notice.contains("Codex") && notice.contains("Cần đăng nhập lại"));
+        assert!(
+            notice.contains("Codex") && notice.contains(t!("Sign-in needed", "Cần đăng nhập lại"))
+        );
         assert!(!notice.contains("private prompt"));
         assert!(desktop.notice.as_ref().unwrap().0.contains(&notice));
         desktop.engine.alerts.clear();
@@ -317,7 +349,7 @@ mod tests {
             egui::CentralPanel::default().show(ctx, |ui| desktop.composer_ui(ui));
         });
         assert!(office.shapes.iter().any(
-            |shape| matches!(&shape.shape, egui::Shape::Text(t) if t.galley.text() == "Mở phiên")
+            |shape| matches!(&shape.shape, egui::Shape::Text(t) if t.galley.text() == t!("Open session", "Mở phiên"))
         ));
         desktop.select(id);
         let turn = &mut desktop.engine.sessions[0].turns[0];
@@ -327,12 +359,12 @@ mod tests {
             .engine
             .timers
             .insert(id, Instant::now() - Duration::from_secs(40));
-        assert!(render(&mut desktop).contains("chưa gửi cập nhật"));
+        assert!(render(&mut desktop).contains(t!("has not sent an update", "chưa gửi cập nhật")));
         desktop.engine.sessions[0].turns[0].elapsed = 39000;
-        assert!(!render(&mut desktop).contains("chưa gửi cập nhật"));
+        assert!(!render(&mut desktop).contains(t!("has not sent an update", "chưa gửi cập nhật")));
         desktop.engine.sessions[0].turns[0].elapsed = 0;
         desktop.engine.sessions[0].turns[0].status = Status::Waiting;
-        assert!(!render(&mut desktop).contains("chưa gửi cập nhật"));
+        assert!(!render(&mut desktop).contains(t!("has not sent an update", "chưa gửi cập nhật")));
         Ok(())
     }
 }

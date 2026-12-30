@@ -52,15 +52,16 @@ impl Mobile {
         });
         // Never serialize titles, role names, paths, prompts, logs or approvals.
         let mut page = String::from(
-            "<!doctype html><html lang=vi><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><meta http-equiv=refresh content=10><title>NyxOS</title><style>body{font:16px system-ui;color:#eee;background:#181820;margin:1.2rem}p{padding:1rem 0;border-bottom:1px solid #454551}b{color:#baa2ff}</style><h2>NyxOS · Trạng thái</h2>",
-        );
+            "<!doctype html><html lang={lang}><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><meta http-equiv=refresh content=10><title>NyxOS</title><style>body{font:16px system-ui;color:#eee;background:#181820;margin:1.2rem}p{padding:1rem 0;border-bottom:1px solid #454551}b{color:#baa2ff}</style><h2>NyxOS · {status}</h2>",
+        ).replace("{lang}", t!("en", "vi")).replace("{status}", t!("Status", "Trạng thái"));
         for s in rows.into_iter().take(40) {
             let label = if s.paused {
-                "Đã tạm dừng"
+                t!("Paused", "Đã tạm dừng")
             } else {
-                s.status_label("Sẵn sàng")
+                s.status_label(t!("Ready", "Sẵn sàng"))
             };
-            page.push_str(&format!(
+            page.push_str(&tf!(
+                "<p><b>#{}</b>　{} · {} queued</p>",
                 "<p><b>#{}</b>　{} · {} chờ</p>",
                 s.id,
                 label,

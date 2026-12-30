@@ -118,7 +118,13 @@ fn models(dir: &Path, cfg: &mut Settings) -> Result<()> {
 fn configure(dir: &Path, cfg: &mut Settings) -> Result<()> {
     let roster: Roster = read(&dir.join("roster.json"))?;
     let office: Office = read(&dir.join("office.json"))?;
-    ensure!(office.rooms.len() == ROOMS.len(), "Số phòng không phù hợp");
+    ensure!(
+        office.rooms.len() == ROOMS.len(),
+        t!(
+            "The number of rooms does not match",
+            "Số phòng không phù hợp"
+        )
+    );
     cfg.vip.clear();
     for (i, room) in office.rooms.iter().enumerate() {
         cfg.rooms[i] = room.name.trim_start_matches("PHÒNG ").to_string();
@@ -131,18 +137,18 @@ fn configure(dir: &Path, cfg: &mut Settings) -> Result<()> {
             .team
             .iter()
             .find(|m| m.name == a.name)
-            .context("Thiếu chỗ ngồi")?;
+            .context(t!("The seat is missing", "Thiếu chỗ ngồi"))?;
         let room = office
             .rooms
             .iter()
             .position(|r| r.id == member.room)
-            .context("Thiếu phòng")?;
+            .context(t!("The room is missing", "Thiếu phòng"))?;
         ensure!(
             matches!(
                 a.sandbox_effective.as_str(),
                 "read-only" | "workspace-write"
             ),
-            "Quyền không hợp lệ"
+            t!("The permission is not valid", "Quyền không hợp lệ")
         );
         let role = Role {
             private: false,
@@ -158,8 +164,11 @@ fn configure(dir: &Path, cfg: &mut Settings) -> Result<()> {
         };
         ensure!(
             role.name != DIRECT && role.valid(),
-            "Vai trò không hợp lệ: {}",
-            role.name
+            tf!(
+                "The role is not valid: {}",
+                "Vai trò không hợp lệ: {}",
+                role.name
+            )
         );
         if let Some(old) = cfg.roles.iter_mut().find(|r| r.name == role.name) {
             *old = role
@@ -183,7 +192,8 @@ pub(crate) fn import(store: &Store, cfg: &mut Settings, sessions: &mut Vec<Sessi
         store.save_settings(cfg)?;
     }
     let index: Vec<Source> = read(&dir.join("index.json"))?;
-    let home = std::env::home_dir().context("Thiếu thư mục người dùng")?;
+    let home = std::env::home_dir()
+        .context(t!("The home folder is missing", "Thiếu thư mục người dùng"))?;
     let mut known: HashSet<_> = sessions
         .iter()
         .filter_map(|s| s.snapshot.as_ref().map(|b| b.id.clone()))
@@ -223,7 +233,13 @@ pub(crate) fn import(store: &Store, cfg: &mut Settings, sessions: &mut Vec<Sessi
             role.effort = effort
         }
         role.auto_model = role.model.is_empty();
-        ensure!(role.valid(), "Cấu hình phiên không hợp lệ");
+        ensure!(
+            role.valid(),
+            t!(
+                "The session configuration is not valid",
+                "Cấu hình phiên không hợp lệ"
+            )
+        );
         let mut s = Session::new(id, cwd, role);
         s.title = redact(&row.title);
         s.pinned = row.pinned;
@@ -253,7 +269,10 @@ impl Snapshot {
             file.starts_with(dir)
                 && file.is_file()
                 && file.extension().is_some_and(|s| s == "jsonl"),
-            "Đường dẫn hội thoại không hợp lệ"
+            t!(
+                "The conversation path is not valid",
+                "Đường dẫn hội thoại không hợp lệ"
+            )
         );
         Ok(file)
     }
@@ -263,7 +282,10 @@ impl Snapshot {
         std::io::copy(&mut File::open(&file)?, &mut sha)?;
         ensure!(
             format!("{:x}", sha.finalize()) == self.digest,
-            "Bản sao hội thoại đã thay đổi"
+            t!(
+                "The conversation copy has changed",
+                "Bản sao hội thoại đã thay đổi"
+            )
         );
         Ok(file)
     }
@@ -324,7 +346,11 @@ fn content(messages: &mut Vec<Message>, role: &str, body: &Value) {
             let get = |k: &str| item[k].as_str().unwrap_or("");
             match get("type") {
                 "text" | "input_text" | "output_text" => push(messages, kind, get("text")),
-                "image" | "input_image" => push(messages, kind, "[Hình ảnh đính kèm]"),
+                "image" | "input_image" => push(
+                    messages,
+                    kind,
+                    t!("[Attached image]", "[Hình ảnh đính kèm]"),
+                ),
                 "tool_use" => push(messages, "tool", get("name")),
                 _ => {}
             }

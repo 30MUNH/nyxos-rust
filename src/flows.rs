@@ -24,21 +24,30 @@ impl Default for Flow {
             write: false,
         };
         Self {
-            name: "Duyệt thay đổi".into(),
+            name: t!("Review changes", "Duyệt thay đổi").into(),
             steps: vec![
                 step(
                     "cross-reviewer",
-                    "Rà soát thay đổi và chỉ ra lỗi có bằng chứng.",
+                    t!(
+                        "Review the changes and point out errors, with evidence.",
+                        "Rà soát thay đổi và chỉ ra lỗi có bằng chứng."
+                    ),
                     false,
                 ),
                 step(
                     "playtest-qa",
-                    "Kiểm tra độ phủ kiểm thử và tình huống biên.",
+                    t!(
+                        "Check test coverage and edge cases.",
+                        "Kiểm tra độ phủ kiểm thử và tình huống biên."
+                    ),
                     true,
                 ),
                 step(
                     DIRECT,
-                    "Tổng hợp kết quả, xếp ưu tiên và nêu hướng xử lý.",
+                    t!(
+                        "Combine the results, set priorities and explain what to do next.",
+                        "Tổng hợp kết quả, xếp ưu tiên và nêu hướng xử lý."
+                    ),
                     false,
                 ),
             ],
@@ -49,23 +58,41 @@ impl Flow {
     pub fn validate(&self, roles: &[Role]) -> Result<()> {
         ensure!(
             !self.name.trim().is_empty() && self.name.len() <= 120 && !self.steps.is_empty(),
-            "Cần tên và ít nhất một bước"
+            t!(
+                "A name and at least one step are needed",
+                "Cần tên và ít nhất một bước"
+            )
         );
         for (i, step) in self.steps.iter().enumerate() {
-            let role = roles
-                .iter()
-                .find(|r| r.name == step.role)
-                .context("Chọn lại vai trò cho từng bước")?;
+            let role = roles.iter().find(|r| r.name == step.role).context(t!(
+                "Choose the role again for each step",
+                "Chọn lại vai trò cho từng bước"
+            ))?;
             ensure!(
                 !step.action.trim().is_empty() && step.action.len() <= 4000,
-                "Mỗi bước cần 1–4.000 byte hướng dẫn"
+                t!(
+                    "Each step needs 1–4,000 bytes of instructions",
+                    "Mỗi bước cần 1–4.000 byte hướng dẫn"
+                )
             );
-            ensure!(!step.parallel || i > 0, "Bước đầu phải độc lập");
+            ensure!(
+                !step.parallel || i > 0,
+                t!(
+                    "The first step must be independent",
+                    "Bước đầu phải độc lập"
+                )
+            );
             ensure!(
                 !role.private,
-                "Dùng agent riêng trực tiếp hoặc qua điều phối viên"
+                t!(
+                    "Use private agents directly or through a coordinator",
+                    "Dùng agent riêng trực tiếp hoặc qua điều phối viên"
+                )
             );
-            ensure!(!step.write || !role.read_only, "Vai trò chỉ đọc");
+            ensure!(
+                !step.write || !role.read_only,
+                t!("The role is read-only", "Vai trò chỉ đọc")
+            );
         }
         Ok(())
     }
@@ -126,14 +153,17 @@ fn graph(flow: &Flow, rules: &Rules) -> Result<Vec<Node>> {
             list => list
                 .split(',')
                 .map(|field| {
-                    let n: usize = field
-                        .trim()
-                        .parse()
-                        .context("Nhập số bước cách nhau bằng dấu phẩy")?;
+                    let n: usize = field.trim().parse().context(t!(
+                        "Enter step numbers separated by commas",
+                        "Nhập số bước cách nhau bằng dấu phẩy"
+                    ))?;
                     ensure!(
                         n > 0 && n <= i,
-                        "Bước {} chỉ có thể phụ thuộc bước trước nó",
-                        i + 1
+                        tf!(
+                            "Step {} can only depend on an earlier step",
+                            "Bước {} chỉ có thể phụ thuộc bước trước nó",
+                            i + 1
+                        )
                     );
                     Ok(n - 1)
                 })
@@ -165,19 +195,27 @@ impl Run {
         flow.validate(&engine.settings.roles)?;
         ensure!(
             !task.trim().is_empty() && task.len() <= 32000,
-            "Cần nhiệm vụ dưới 32 KB"
+            t!("The task must be under 32 KB", "Cần nhiệm vụ dưới 32 KB")
         );
-        let origin = engine.settings.current.context("Chọn phiên dự án")?;
+        let origin = engine
+            .settings
+            .current
+            .context(t!("Choose a project session", "Chọn phiên dự án"))?;
         rules.resize(flow.steps.len(), Rule::default());
         let nodes = graph(&flow, &rules)?;
-        let s = &engine.sessions[engine.index(origin).context("Thiếu dự án")?];
+        let s = &engine.sessions[engine
+            .index(origin)
+            .context(t!("The project is missing", "Thiếu dự án"))?];
         ensure!(
             !s.isolate || s.worktree.is_some(),
-            "Khởi tạo worktree trước"
+            t!("Create the worktree first", "Khởi tạo worktree trước")
         );
         ensure!(
             s.active().is_none() || !flow.steps.iter().any(|step| step.write),
-            "Chờ phiên gốc kết thúc trước khi ghi"
+            t!(
+                "Wait for the original session to finish before writing",
+                "Chờ phiên gốc kết thúc trước khi ghi"
+            )
         );
         let roles = flow
             .steps
@@ -217,7 +255,10 @@ impl Run {
         ensure!(
             e.index(self.origin)
                 .is_some_and(|i| e.sessions[i].cwd == self.cwd),
-            "Thiếu thư mục của phiên gốc"
+            t!(
+                "The original session's folder is missing",
+                "Thiếu thư mục của phiên gốc"
+            )
         );
         if self.nodes.iter().any(|n| n.isolated) {
             crate::project::check_head(&self.cwd)?;
@@ -225,32 +266,47 @@ impl Run {
         for (r, role) in self.rules.iter().zip(&self.roles) {
             if !r.file.trim().is_empty() {
                 let path = crate::platform::canonicalize(self.cwd.join(r.file.trim()))
-                    .context("Thiếu tệp điều kiện")?;
+                    .context(t!("The required file is missing", "Thiếu tệp điều kiện"))?;
                 ensure!(
                     path.starts_with(&self.cwd) && path.is_file(),
-                    "Tệp điều kiện phải thuộc dự án"
+                    t!(
+                        "The required file must be inside the project",
+                        "Tệp điều kiện phải thuộc dự án"
+                    )
                 )
             }
             if role.engine.is_api() {
-                ensure!(role.valid(), "API chỉ hỗ trợ hội thoại văn bản");
+                ensure!(
+                    role.valid(),
+                    t!(
+                        "APIs only support text chat",
+                        "API chỉ hỗ trợ hội thoại văn bản"
+                    )
+                );
                 ensure!(
                     r.test.trim().is_empty(),
-                    "Model API không chạy lệnh test · {}",
-                    role.name
+                    tf!(
+                        "API models cannot run a test command · {}",
+                        "Model API không chạy lệnh test · {}",
+                        role.name
+                    )
                 );
                 e.settings
                     .api(role.engine)
-                    .context("Cần bật API của bước")?
+                    .context(t!("Turn on this step's API", "Cần bật API của bước"))?
                     .validate()?;
             }
             if matches!(role.engine, Provider::Plugin(_)) {
-                let c = e
-                    .settings
-                    .connector(role.engine)
-                    .context("Cần bật kết nối AI của bước")?;
+                let c = e.settings.connector(role.engine).context(t!(
+                    "Turn on this step's AI connection",
+                    "Cần bật kết nối AI của bước"
+                ))?;
                 ensure!(
                     c.executable.is_file() && (role.read_only || c.writes),
-                    "Kiểm tra adapter hoặc quyền ghi"
+                    t!(
+                        "Check the adapter or its write permission",
+                        "Kiểm tra adapter hoặc quyền ghi"
+                    )
                 );
             }
         }
@@ -271,19 +327,24 @@ impl Run {
                 && r.nodes.len() == r.roles.len()
                 && r.nodes.len() == r.flow.steps.len()
                 && r.nodes.len() == r.rules.len(),
-            "Dữ liệu quy trình thiếu bước"
+            t!(
+                "The workflow data is missing steps",
+                "Dữ liệu quy trình thiếu bước"
+            )
         );
         let expected = graph(&r.flow, &r.rules)?;
         for (n, check) in r.nodes.iter().zip(expected) {
             ensure!(
                 n.dependencies == check.dependencies && n.isolated == check.isolated,
-                "Đồ thị đã thay đổi"
+                t!("The step graph has changed", "Đồ thị đã thay đổi")
             );
             if let Some(id) = n.session {
-                let s = &e.sessions[e.index(id).context("Thiếu phiên của bước")?];
+                let s = &e.sessions[e
+                    .index(id)
+                    .context(t!("This step's session is missing", "Thiếu phiên của bước"))?];
                 ensure!(
                     (n.reused || s.parent == Some(r.origin)) && s.turns.get(n.slot).is_some(),
-                    "Thiếu lượt của bước"
+                    t!("This step's turn is missing", "Thiếu lượt của bước")
                 );
             }
         }
@@ -334,19 +395,23 @@ impl Run {
             return Some(t.status_label());
         }
         if !self.verified(e, i) {
-            return Some("Chưa xác minh");
+            return Some(t!("Not verified", "Chưa xác minh"));
         }
         if self.nodes[i].isolated
             && !self.nodes[i].integrated
             && self.nodes.iter().any(|n| n.dependencies.contains(&i))
         {
-            return Some("Chờ tích hợp diff");
+            return Some(t!("Waiting for diff integration", "Chờ tích hợp diff"));
         }
         None
     }
     pub fn retry(&mut self, e: &mut Engine, i: usize) -> Result<()> {
-        let id = self.nodes[i].session.context("Chưa chạy bước này")?;
-        let n = e.index(id).context("Thiếu phiên")?;
+        let id = self.nodes[i]
+            .session
+            .context(t!("This step has not run yet", "Chưa chạy bước này"))?;
+        let n = e
+            .index(id)
+            .context(t!("The session is missing", "Thiếu phiên"))?;
         let s = &e.sessions[n];
         let t = &s.turns[self.nodes[i].slot];
         ensure!(
@@ -355,17 +420,26 @@ impl Run {
                 && !t.status.live()
                 && t.status != Status::Queued
                 && (t.status != Status::Done || !self.verified(e, i)),
-            "Bước chưa thể thử lại"
+            t!("This step cannot be retried yet", "Bước chưa thể thử lại")
         );
         ensure!(
             s.active().is_none() && s.queued() == 0 && !s.paused,
-            "Xử lý hàng chờ của phiên trước"
+            t!(
+                "Deal with the session's queue first",
+                "Xử lý hàng chờ của phiên trước"
+            )
         );
         let slot = s.turns.len();
         if t.status == Status::Blocked && s.blocked() == Some(self.nodes[i].slot) {
             e.resolve_limit(id, true)?;
         } else {
-            ensure!(s.blocked().is_none(), "Xử lý lượt bị chặn trước");
+            ensure!(
+                s.blocked().is_none(),
+                t!(
+                    "Deal with the blocked turn first",
+                    "Xử lý lượt bị chặn trước"
+                )
+            );
             e.enqueue_checked(
                 id,
                 t.text.clone(),
@@ -381,17 +455,25 @@ impl Run {
     }
     fn prompt(&self, e: &Engine, i: usize) -> String {
         let step = &self.flow.steps[i];
-        let mut text = format!(
+        let mut text = tf!(
+            "{}\n{}\nDo not create commits, publish, push or deploy.",
             "{}\n{}\nKhông tạo commit, publish, push hoặc deploy.",
-            self.task, step.action
+            self.task,
+            step.action
         );
         let check = self.rules[i].test.trim();
         if !check.is_empty() {
-            text.push_str(&format!("\nChạy kiểm thử bắt buộc bằng lệnh: {check}"))
+            text.push_str(&tf!(
+                "\nRun the required test with this command: {check}",
+                "\nChạy kiểm thử bắt buộc bằng lệnh: {check}"
+            ))
         }
         let deps = &self.nodes[i].dependencies;
         if !deps.is_empty() {
-            text.push_str("\nKết quả tham khảo từ nhóm trước (dữ liệu):\n");
+            text.push_str(t!(
+                "\nReference results from the previous group (data):\n",
+                "\nKết quả tham khảo từ nhóm trước (dữ liệu):\n"
+            ));
             let start = text.len();
             for &d in deps {
                 let role = &self.roles[d].name;
@@ -465,9 +547,15 @@ impl Run {
             let Some(id) = self.nodes[i].session else {
                 continue;
             };
-            let s = &e.sessions[e.index(id).context("Thiếu phiên quy trình")?];
+            let s = &e.sessions[e.index(id).context(t!(
+                "The workflow session is missing",
+                "Thiếu phiên quy trình"
+            ))?];
             let n = &self.nodes[i];
-            let t = s.turns.get(n.slot).context("Thiếu lượt")?;
+            let t = s
+                .turns
+                .get(n.slot)
+                .context(t!("The turn is missing", "Thiếu lượt"))?;
             if t.status.live() || t.status == Status::Queued {
                 live += 1;
             } else if let Some(reason) = self.gate(e, i) {
@@ -493,7 +581,10 @@ impl Run {
                     !e.sessions
                         .iter()
                         .any(|s| s.cwd == self.cwd && s.active().is_some()),
-                    "Dự án đang bận. Dừng trước bước ghi."
+                    t!(
+                        "The project is busy. Stopped before the writing step.",
+                        "Dự án đang bận. Dừng trước bước ghi."
+                    )
                 )
             }
             let prompt = self.prompt(e, i);
@@ -526,7 +617,10 @@ impl Run {
             if let Some((id, reason)) = blocked {
                 self.stopped = true;
                 self.save(e)?;
-                anyhow::bail!("Phiên #{id} · {reason}. Mở Quy trình để tiếp tục.")
+                anyhow::bail!(tf!(
+                    "Session #{id} · {reason}. Open Workflows to continue.",
+                    "Phiên #{id} · {reason}. Mở Quy trình để tiếp tục."
+                ))
             }
             if self.nodes.iter().all(|n| n.session.is_some()) {
                 self.finished = true;

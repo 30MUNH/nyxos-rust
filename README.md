@@ -18,9 +18,9 @@
   <a href="LICENSE">MIT</a>
 </p>
 
-![The NyxOS office with a backend agent running tests and a list of sample sessions](docs/images/office.png)
+![The NyxOS office with a backend agent working and a list of sample sessions](docs/images/office.png)
 
-NyxOS works with Codex CLI, Claude Code, OpenAI-compatible chat servers and your own adapters. It is written in Rust with egui and OpenGL. **The interface is in Vietnamese.** These docs give each label as it appears on screen, followed by its English meaning.
+NyxOS works with Codex CLI, Claude Code, OpenAI-compatible chat servers and your own adapters. It is written in Rust with egui and OpenGL. The interface is in **English** (default) and **Vietnamese**. Change it at the top of the first-run screen or in **Settings**.
 
 ## Install the desktop build
 
@@ -42,7 +42,7 @@ cd nyxos-rust
 cargo run --release --locked --bin nyxos-rust
 ```
 
-On first launch, click **Dùng đội mặc định** (Use the default team) if you have Codex CLI or Claude Code. For an API, choose **Dùng model khác** (Use another model). Then press **Ctrl+Shift+O**, pick a project folder and choose **Trực tiếp** (Direct) to chat with one model, or **lead** to coordinate several agents through Codex or Claude Code. [Full setup](SETUP.md)
+On first launch, click **Use the default team** if you have Codex CLI or Claude Code. For an API, choose **Use another model**. Then press **Ctrl+Shift+O**, pick a project folder and choose **Direct** to chat with one model, or **lead** to coordinate several agents through Codex or Claude Code. [Full setup](SETUP.md)
 
 ## Benchmarks: NyxOS and the CLI on its own
 
@@ -96,9 +96,9 @@ This was one Windows machine and three short tasks. The comparison used `codex e
 | --- | --- |
 | Codex CLI | Use the CLI default, load the model list or enter an ID. |
 | Claude Code | Use the CLI default or enter a model ID your account supports. |
-| Ollama and LM Studio | Start the server, choose **Dùng model khác** (Use another model), then **Lấy danh sách model** (Get model list). |
+| Ollama and LM Studio | Start the server, choose **Use another model**, then **Get model list**. |
 | Gemini, OpenRouter and other OpenAI-compatible APIs | Pick a template or enter the base URL, the name of the environment variable holding the key, and a chat model ID. [API guide](SETUP.md#use-another-model) |
-| Your own AI program | Add an adapter under **Ctrl+J → Kết nối AI** (AI connections). [Protocol and Rust example](docs/USAGE.md#connect-more-ai) |
+| Your own AI program | Add an adapter under **Ctrl+J → AI connections**. [Protocol and Rust example](docs/USAGE.md#connect-more-ai) |
 
 Each role can use a different provider. API models only receive and return text. Reading a project, running tools and editing files need a CLI or an adapter that supports them. Work you send uses your own provider account and limits.
 
@@ -107,11 +107,11 @@ Each role can use a different provider. API models only receive and return text.
 | Goal | How |
 | --- | --- |
 | See what an agent is doing | Click its bubble in the office to open the steps and log. |
-| Keep chat beside the office | Click **Chia đôi** (Split) and drag the divider. [Screenshot](docs/images/split.png) |
+| Keep chat beside the office | Click **Split** and drag the divider. [Screenshot](docs/images/split.png) |
 | Read and quote code | Click a path in chat or press **Ctrl+P**, then select lines and add them to your draft. [Code viewer](docs/USAGE.md#read-code-beside-the-chat) |
-| Track AI usage | **Ctrl+J → Hạn mức & chi phí** (Limits and costs) shows quota, credit, budgets and cost per successful turn. [Where the numbers come from](docs/USAGE.md#limits-and-costs) |
-| Run work in parallel | **Ctrl+J → Quy trình** (Workflows) sets dependencies and keeps changes in Git worktrees for review. [Create a workflow](docs/USAGE.md#multi-agent-workflows) |
-| Continue after an interruption | **Ctrl+J → Khôi phục** (Recover) lets you check drafts and files before sending again. |
+| Track AI usage | **Ctrl+J → Limits and costs** shows quota, credit, budgets and cost per successful turn. [Where the numbers come from](docs/USAGE.md#limits-and-costs) |
+| Run work in parallel | **Ctrl+J → Workflows** sets dependencies and keeps changes in Git worktrees for review. [Create a workflow](docs/USAGE.md#multi-agent-workflows) |
+| Continue after an interruption | **Ctrl+J → Recovery** lets you check drafts and files before sending again. |
 
 ## Status
 

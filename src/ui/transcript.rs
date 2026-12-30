@@ -50,16 +50,24 @@ impl History {
                 Ok(Ok(items)) => self.items = items,
                 Ok(Err(err)) => self.error = Some(err.to_string()),
                 Err(std::sync::mpsc::TryRecvError::Empty) => {
-                    ui.small("Đang tải lịch sử…");
+                    ui.small(t!("Loading history…", "Đang tải lịch sử…"));
                     return;
                 }
-                Err(_) => self.error = Some("Đọc hội thoại bị gián đoạn".into()),
+                Err(_) => {
+                    self.error = Some(
+                        t!(
+                            "Reading the conversation was interrupted",
+                            "Đọc hội thoại bị gián đoạn"
+                        )
+                        .into(),
+                    )
+                }
             }
             self.pending = None;
         }
         if let Some(error) = &self.error {
             ui.colored_label(RED, error);
-            if ui.button("Đọc lại").clicked() {
+            if ui.button(t!("Read again", "Đọc lại")).clicked() {
                 self.start(s, data, ui.ctx())
             }
             return;
@@ -84,10 +92,10 @@ impl History {
         let start = self.matches.len().saturating_sub(self.visible);
         if start > 0 {
             ui.horizontal(|ui| {
-                if ui.button("↑ Tin cũ hơn").clicked() {
+                if ui.button(t!("↑ Older messages", "↑ Tin cũ hơn")).clicked() {
                     self.visible += 24
                 }
-                ui.weak(format!("Còn {start} tin"));
+                ui.weak(tf!("{start} more messages", "Còn {start} tin"));
             });
         }
         for &index in &self.matches[start..] {

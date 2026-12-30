@@ -147,7 +147,10 @@ pub fn output(cmd: &mut Command, seconds: u64) -> Result<Output> {
         }
         if Instant::now() >= deadline {
             terminate(&mut child);
-            bail!("Lệnh quá hạn sau {seconds} giây");
+            bail!(tf!(
+                "The command timed out after {seconds} seconds",
+                "Lệnh quá hạn sau {seconds} giây"
+            ));
         }
         thread::sleep(Duration::from_millis(25));
     };
@@ -215,10 +218,23 @@ impl Process {
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped()),
         )
-        .context("Không khởi động được CLI")?;
-        let diagnostic = cli_diagnostic(pipes(&mut child).stderr.take().context("Thiếu stderr")?);
+        .context(t!(
+            "The CLI could not be started",
+            "Không khởi động được CLI"
+        ))?;
+        let diagnostic = cli_diagnostic(
+            pipes(&mut child)
+                .stderr
+                .take()
+                .context(t!("stderr is missing", "Thiếu stderr"))?,
+        );
         let stdin = pipes(&mut child).stdin.take();
-        let reader = BufReader::new(pipes(&mut child).stdout.take().context("Thiếu stdout")?);
+        let reader = BufReader::new(
+            pipes(&mut child)
+                .stdout
+                .take()
+                .context(t!("stdout is missing", "Thiếu stdout"))?,
+        );
         let (tx, rx) = mpsc::sync_channel(256);
         thread::spawn(move || {
             for line in reader.lines() {
@@ -228,7 +244,12 @@ impl Process {
                 }
                 let row = serde_json::from_str(&line).map_err(|_| {
                     crate::access::diagnostic(&line).map_or_else(
-                        || anyhow::anyhow!("Phản hồi CLI không phải JSON"),
+                        || {
+                            anyhow::anyhow!(t!(
+                                "The CLI response is not JSON",
+                                "Phản hồi CLI không phải JSON"
+                            ))
+                        },
                         anyhow::Error::new,
                     )
                 });
@@ -254,22 +275,37 @@ impl Process {
                 .stdout(Stdio::piped())
                 .stderr(Stdio::null()),
         )
-        .context("Cần curl để kết nối API")?;
+        .context(t!(
+            "curl is needed for API connections",
+            "Cần curl để kết nối API"
+        ))?;
         let stdin = pipes(&mut child).stdin.take();
-        let stdout = pipes(&mut child).stdout.take().context("Thiếu stdout")?;
+        let stdout = pipes(&mut child)
+            .stdout
+            .take()
+            .context(t!("stdout is missing", "Thiếu stdout"))?;
         let (tx, rx) = mpsc::sync_channel(1);
         thread::spawn(move || {
             let read = || -> Result<Value> {
                 let mut buf = Vec::new();
                 stdout.take(4_194_310).read_to_end(&mut buf)?;
-                let end = buf
-                    .iter()
-                    .rposition(|b| *b == b'\n')
-                    .context("Kết nối API bị gián đoạn")?;
+                let end = buf.iter().rposition(|b| *b == b'\n').context(t!(
+                    "The API connection was interrupted",
+                    "Kết nối API bị gián đoạn"
+                ))?;
                 let status = std::str::from_utf8(&buf[end + 1..])?
                     .parse::<u16>()
-                    .context("Phản hồi API quá lớn hoặc không hợp lệ")?;
-                anyhow::ensure!(status > 0, "Kiểm tra địa chỉ API, TLS và kết nối mạng");
+                    .context(t!(
+                        "The API response is too large or not valid",
+                        "Phản hồi API quá lớn hoặc không hợp lệ"
+                    ))?;
+                anyhow::ensure!(
+                    status > 0,
+                    t!(
+                        "Check the API address, TLS and network connection",
+                        "Kiểm tra địa chỉ API, TLS và kết nối mạng"
+                    )
+                );
                 let payload = serde_json::from_slice::<Value>(&buf[..end]).unwrap_or_default();
                 Ok(serde_json::json!({"status":status, "body":payload}))
             };
@@ -294,19 +330,31 @@ impl Process {
         let deadline = Duration::from_secs(2);
         match self.stdout.recv_timeout(deadline) {
             Err(mpsc::RecvTimeoutError::Disconnected) => {}
-            Err(mpsc::RecvTimeoutError::Timeout) => bail!("Adapter chưa đóng stdout"),
-            Ok(_) => bail!("Adapter gửi dữ liệu sau sự kiện cuối"),
+            Err(mpsc::RecvTimeoutError::Timeout) => bail!(t!(
+                "The adapter did not close stdout",
+                "Adapter chưa đóng stdout"
+            )),
+            Ok(_) => bail!(t!(
+                "The adapter sent data after its final event",
+                "Adapter gửi dữ liệu sau sự kiện cuối"
+            )),
         }
         let mut delay = Duration::from_micros(100);
         while start.elapsed() < deadline && !self.exited() {
             thread::sleep(delay);
             delay = (delay * 2).min(Duration::from_millis(15));
         }
-        let status = self
-            .child
-            .try_wait()?
-            .context("Adapter chưa thoát sau kết quả cuối")?;
-        anyhow::ensure!(status.success(), "Adapter thoát với mã {status}");
+        let status = self.child.try_wait()?.context(t!(
+            "The adapter did not exit after its final result",
+            "Adapter chưa thoát sau kết quả cuối"
+        ))?;
+        anyhow::ensure!(
+            status.success(),
+            tf!(
+                "The adapter exited with code {status}",
+                "Adapter thoát với mã {status}"
+            )
+        );
         Ok(())
     }
     fn transport_error(&self, fallback: anyhow::Error) -> anyhow::Error {
@@ -318,7 +366,10 @@ impl Process {
         fallback
     }
     pub fn send(&mut self, v: &Value) -> Result<()> {
-        let stream = self.stdin.as_mut().context("CLI đã đóng kết nối")?;
+        let stream = self.stdin.as_mut().context(t!(
+            "The CLI has closed the connection",
+            "CLI đã đóng kết nối"
+        ))?;
         let mut write = || -> Result<()> {
             serde_json::to_writer(&mut *stream, v)?;
             stream.write_all(b"\n")?;
@@ -328,14 +379,20 @@ impl Process {
         write().map_err(|e| self.transport_error(e))
     }
     pub fn prompt_async(&mut self, text: String) -> Result<()> {
-        let mut stdin = self.stdin.take().context("Thiếu stdin")?;
+        let mut stdin = self
+            .stdin
+            .take()
+            .context(t!("stdin is missing", "Thiếu stdin"))?;
         thread::spawn(move || {
             let _ = stdin.write_all(text.as_bytes());
         });
         Ok(())
     }
     pub fn prompt(&mut self, text: &str) -> Result<()> {
-        let mut stdin = self.stdin.take().context("Không thể gửi lệnh")?;
+        let mut stdin = self
+            .stdin
+            .take()
+            .context(t!("The request could not be sent", "Không thể gửi lệnh"))?;
         stdin
             .write_all(text.as_bytes())
             .map_err(|e| self.transport_error(e.into()))
@@ -351,9 +408,10 @@ impl Process {
                 }
                 Ok(None)
             }
-            Err(_) => Err(self.transport_error(anyhow::anyhow!(
+            Err(_) => Err(self.transport_error(anyhow::anyhow!(t!(
+                "The CLI disconnected. Check that you are signed in and online.",
                 "CLI đã ngắt kết nối. Kiểm tra trạng thái đăng nhập và kết nối mạng."
-            ))),
+            )))),
         }
     }
     pub fn exited(&mut self) -> bool {

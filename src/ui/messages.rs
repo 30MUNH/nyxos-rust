@@ -12,9 +12,9 @@ fn copy_button(ui: &mut egui::Ui, text: &str) {
         .button(
             ui,
             if copied {
-                "Đã sao chép"
+                t!("Copied", "Đã sao chép")
             } else {
-                "Sao chép"
+                t!("Copy", "Sao chép")
             },
             copied,
         )
@@ -89,9 +89,13 @@ fn code_block(ui: &mut egui::Ui, language: &str, text: &str) {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
                 ui.label(
-                    RichText::new(if language.is_empty() { "Mã" } else { language })
-                        .font(bold(13.))
-                        .color(MUTED),
+                    RichText::new(if language.is_empty() {
+                        t!("Code", "Mã")
+                    } else {
+                        language
+                    })
+                    .font(bold(13.))
+                    .color(MUTED),
                 );
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     copy_button(ui, text)

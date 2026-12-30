@@ -25,7 +25,10 @@ impl TryFrom<String> for ConnectorId {
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || b"_-".contains(&c))
             || matches!(value.as_str(), "codex" | "claude" | "lead" | "deputy-lead")
         {
-            return Err("ID cần 1–32 ký tự a–z, 0–9, _ hoặc - và khác tên hệ thống");
+            return Err(t!(
+                "The ID needs 1–32 characters from a–z, 0–9, _ or - and must not be a system name",
+                "ID cần 1–32 ký tự a–z, 0–9, _ hoặc - và khác tên hệ thống"
+            ));
         }
         let mut bytes = [0; 32];
         bytes[..value.len()].copy_from_slice(value.as_bytes());
@@ -89,15 +92,24 @@ impl Provider {
     }
 }
 pub const DIRECT: &str = "codex";
-pub const ROOMS: [&str; 8] = [
-    "Điều hành",
-    "DevOps & Bảo mật",
-    "Phát hành & Báo cáo",
-    "Game 3D",
-    "QA & Review",
-    "Nghiên cứu",
-    "Thiết kế UI UX",
-    "Phát triển Backend",
+/// Default text saved in a profile, as [English, Vietnamese].
+pub const ROOMS: [[&str; 2]; 8] = [
+    ["Management", "Điều hành"],
+    ["DevOps & Security", "DevOps & Bảo mật"],
+    ["Releases & Reports", "Phát hành & Báo cáo"],
+    ["Game 3D", "Game 3D"],
+    ["QA & Review", "QA & Review"],
+    ["Research", "Nghiên cứu"],
+    ["UI UX Design", "Thiết kế UI UX"],
+    ["Backend Development", "Phát triển Backend"],
+];
+pub const CATEGORIES: [[&str; 2]; 6] = [
+    ["Architecture", "Kiến trúc"],
+    ["Conventions", "Quy ước"],
+    ["Decisions", "Quyết định"],
+    ["Environment", "Môi trường"],
+    ["Experience", "Kinh nghiệm"],
+    ["Preferences", "Tuỳ chọn"],
 ];
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -159,29 +171,159 @@ impl Role {
     }
 }
 
+pub const ROSTER: [(&str, usize, [&str; 2], bool); 15] = [
+    (DIRECT, 0, ["", ""], false),
+    (
+        "lead",
+        0,
+        [
+            "Coordinate the team. Do simple work yourself. Split independent work by specialty and give each task to one agent. Check the results and state clearly what is still unverified.",
+            "Điều phối đội. Giải quyết trực tiếp việc đơn giản. Chia việc độc lập theo chuyên môn, giao mỗi đầu việc cho một người. Kiểm tra kết quả và báo cáo rõ phần chưa xác minh.",
+        ],
+        false,
+    ),
+    (
+        "deputy-lead",
+        0,
+        [
+            "Coordinate testing, gather evidence and spot duplicate work.",
+            "Điều phối kiểm thử và tổng hợp bằng chứng, phát hiện việc trùng lặp.",
+        ],
+        false,
+    ),
+    (
+        "secops-guard",
+        1,
+        [
+            "Review security settings, least privilege and compliance. Read-only.",
+            "Rà soát cấu hình phòng vệ, quyền tối thiểu và tuân thủ. Chỉ đọc.",
+        ],
+        true,
+    ),
+    (
+        "gitops-engineer",
+        1,
+        [
+            "Manage GitOps configuration and manifests for each environment. Check diffs carefully.",
+            "Quản lý cấu hình GitOps và manifest theo môi trường. Kiểm tra diff cẩn thận.",
+        ],
+        false,
+    ),
+    (
+        "pipeline-doctor",
+        1,
+        [
+            "Diagnose CI, build and cache failures. Verify changes with suitable checks.",
+            "Chẩn đoán lỗi CI, build và cache. Xác minh thay đổi bằng kiểm tra phù hợp.",
+        ],
+        false,
+    ),
+    (
+        "release-scribe",
+        2,
+        [
+            "Summarize changes, release status and test evidence.",
+            "Tổng hợp thay đổi, trạng thái phát hành và bằng chứng kiểm thử.",
+        ],
+        false,
+    ),
+    (
+        "world-builder",
+        3,
+        [
+            "Build 3D scenes, architecture and materials with WebGL. Keep the model separate from state.",
+            "Xây dựng cảnh 3D, kiến trúc và vật liệu với WebGL. Tách mô hình khỏi trạng thái.",
+        ],
+        false,
+    ),
+    (
+        "game-mechanic",
+        3,
+        [
+            "Develop gameplay, simulation and precise movement.",
+            "Phát triển gameplay, mô phỏng và chuyển động chính xác.",
+        ],
+        false,
+    ),
+    (
+        "pixel-artist",
+        3,
+        [
+            "Design game graphics, animation, sprites and layouts.",
+            "Thiết kế đồ họa, animation, sprite và bố cục trò chơi.",
+        ],
+        false,
+    ),
+    (
+        "playtest-qa",
+        4,
+        [
+            "Check gameplay and performance. Record how to reproduce problems and the actual results.",
+            "Kiểm tra luồng chơi và hiệu năng. Ghi cách tái hiện và kết quả thực tế.",
+        ],
+        true,
+    ),
+    (
+        "cross-reviewer",
+        4,
+        [
+            "Review changes independently. Read-only. Report issues by severity with file, line, impact and evidence.",
+            "Đánh giá độc lập các thay đổi. Chỉ đọc. Báo lỗi theo mức độ với file, dòng, tác động và bằng chứng.",
+        ],
+        true,
+    ),
+    (
+        "web-researcher",
+        5,
+        [
+            "Research, compare sources and state the limits of the evidence.",
+            "Nghiên cứu, đối chiếu nguồn và nêu giới hạn bằng chứng.",
+        ],
+        true,
+    ),
+    (
+        "ui-designer",
+        6,
+        [
+            "Design and build interfaces, interactions and accessibility.",
+            "Thiết kế và triển khai giao diện, tương tác và khả năng tiếp cận.",
+        ],
+        false,
+    ),
+    (
+        "backend-dev",
+        7,
+        [
+            "Develop the backend, and check APIs and data consistency.",
+            "Phát triển backend, kiểm tra API và tính nhất quán dữ liệu.",
+        ],
+        false,
+    ),
+];
+
 pub fn roster() -> Vec<Role> {
     let mut seats = [0; 8];
-    [
-        (DIRECT, 0, "", false),
-        ("lead", 0, "Điều phối đội. Giải quyết trực tiếp việc đơn giản. Chia việc độc lập theo chuyên môn, giao mỗi đầu việc cho một người. Kiểm tra kết quả và báo cáo rõ phần chưa xác minh.", false),
-        ("deputy-lead", 0, "Điều phối kiểm thử và tổng hợp bằng chứng, phát hiện việc trùng lặp.",false),
-        ("secops-guard",1,"Rà soát cấu hình phòng vệ, quyền tối thiểu và tuân thủ. Chỉ đọc.",true),
-        ("gitops-engineer",1,"Quản lý cấu hình GitOps và manifest theo môi trường. Kiểm tra diff cẩn thận.",false),
-        ("pipeline-doctor",1,"Chẩn đoán lỗi CI, build và cache. Xác minh thay đổi bằng kiểm tra phù hợp.",false),
-        ("release-scribe",2,"Tổng hợp thay đổi, trạng thái phát hành và bằng chứng kiểm thử.",false),
-        ("world-builder",3,"Xây dựng cảnh 3D, kiến trúc và vật liệu với WebGL. Tách mô hình khỏi trạng thái.",false),
-        ("game-mechanic",3,"Phát triển gameplay, mô phỏng và chuyển động chính xác.",false),
-        ("pixel-artist",3,"Thiết kế đồ họa, animation, sprite và bố cục trò chơi.",false),
-        ("playtest-qa",4,"Kiểm tra luồng chơi và hiệu năng. Ghi cách tái hiện và kết quả thực tế.",true),
-        ("cross-reviewer",4,"Đánh giá độc lập các thay đổi. Chỉ đọc. Báo lỗi theo mức độ với file, dòng, tác động và bằng chứng.",true),
-        ("web-researcher",5,"Nghiên cứu, đối chiếu nguồn và nêu giới hạn bằng chứng.",true),
-        ("ui-designer",6,"Thiết kế và triển khai giao diện, tương tác và khả năng tiếp cận.",false),
-        ("backend-dev",7,"Phát triển backend, kiểm tra API và tính nhất quán dữ liệu.",false),
-    ].into_iter().map(|(name,room,description,read_only)|{
-        let seat=seats[room];
-        if name!=DIRECT { seats[room]+=1; }
-        Role { private:false, engine: Provider::Codex, auto_model:false, name:name.into(),room,seat,instructions:description.into(),read_only,model:String::new(),effort:"xhigh".into() }
-    }).collect()
+    ROSTER
+        .into_iter()
+        .map(|(name, room, description, read_only)| {
+            let seat = seats[room];
+            if name != DIRECT {
+                seats[room] += 1;
+            }
+            Role {
+                private: false,
+                engine: Provider::Codex,
+                auto_model: false,
+                name: name.into(),
+                room,
+                seat,
+                instructions: description[usize::from(crate::lang::vi())].into(),
+                read_only,
+                model: String::new(),
+                effort: "xhigh".into(),
+            }
+        })
+        .collect()
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -280,6 +422,7 @@ impl Settings {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    pub language: crate::lang::Lang,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub setup_pending: bool,
     pub spending: crate::metrics::Spending,
@@ -317,6 +460,7 @@ fn public_roles<S: serde::Serializer>(roles: &[Role], serializer: S) -> Result<S
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            language: Default::default(),
             #[cfg(not(target_arch = "wasm32"))]
             flows: vec![],
             setup_pending: false,
@@ -339,7 +483,7 @@ impl Default for Settings {
             model_list: vec![],
             claude_models: vec![],
             claude_aliases: Default::default(),
-            rooms: ROOMS.map(String::from),
+            rooms: ROOMS.map(|name| name[0].into()),
             vip: vec![1],
             current: None,
         }
@@ -373,15 +517,15 @@ impl Status {
     }
     pub fn label(&self) -> &'static str {
         match self {
-            Self::Sleeping => "Đang ngủ",
-            Self::Feedback => "Cần sửa",
-            Self::Blocked => "Cần xử lý",
-            Self::Queued => "Đang xếp hàng",
-            Self::Running => "Đang làm",
-            Self::Waiting => "Chờ duyệt",
-            Self::Done => "Hoàn tất",
-            Self::Failed => "Lỗi",
-            Self::Stopped => "Đã dừng",
+            Self::Sleeping => t!("Sleeping", "Đang ngủ"),
+            Self::Feedback => t!("Needs fixes", "Cần sửa"),
+            Self::Blocked => t!("Needs attention", "Cần xử lý"),
+            Self::Queued => t!("Queued", "Đang xếp hàng"),
+            Self::Running => t!("Working", "Đang làm"),
+            Self::Waiting => t!("Needs approval", "Chờ duyệt"),
+            Self::Done => t!("Done", "Hoàn tất"),
+            Self::Failed => t!("Error", "Lỗi"),
+            Self::Stopped => t!("Stopped", "Đã dừng"),
         }
     }
 }
@@ -413,13 +557,16 @@ pub enum AccessIssue {
 impl AccessIssue {
     pub fn label(self) -> &'static str {
         match self {
-            Self::Login => "Cần đăng nhập lại",
-            Self::MissingKey => "Thiếu khóa API",
-            Self::InvalidKey => "Khóa API không hợp lệ",
-            Self::ExpiredKey => "Khóa API đã hết hạn",
-            Self::Unauthorized => "HTTP 401 · Xác thực thất bại",
-            Self::Forbidden => "HTTP 403 · Truy cập bị từ chối",
-            Self::Permission => "Thiếu quyền truy cập",
+            Self::Login => t!("Sign-in needed", "Cần đăng nhập lại"),
+            Self::MissingKey => t!("API key missing", "Thiếu khóa API"),
+            Self::InvalidKey => t!("API key not valid", "Khóa API không hợp lệ"),
+            Self::ExpiredKey => t!("API key expired", "Khóa API đã hết hạn"),
+            Self::Unauthorized => t!(
+                "HTTP 401 · Authentication failed",
+                "HTTP 401 · Xác thực thất bại"
+            ),
+            Self::Forbidden => t!("HTTP 403 · Access denied", "HTTP 403 · Truy cập bị từ chối"),
+            Self::Permission => t!("No access permission", "Thiếu quyền truy cập"),
         }
     }
 }
@@ -434,9 +581,12 @@ pub enum Limit {
 impl Limit {
     pub fn reason(&self) -> String {
         match self {
-            Self::Slots { used, capacity } => format!("Đã mở {used}/{capacity} phiên"),
-            Self::Rate => "Giới hạn tốc độ".into(),
-            Self::Usage => "Hết hạn mức sử dụng".into(),
+            Self::Slots { used, capacity } => tf!(
+                "{used}/{capacity} sessions open",
+                "Đã mở {used}/{capacity} phiên"
+            ),
+            Self::Rate => t!("Rate limit", "Giới hạn tốc độ").into(),
+            Self::Usage => t!("Usage limit reached", "Hết hạn mức sử dụng").into(),
             Self::Access(issue) => issue.label().into(),
         }
     }
@@ -536,11 +686,11 @@ impl Turn {
     pub fn status_label(&self) -> &'static str {
         if self.status == Status::Blocked {
             if self.acknowledged {
-                return "Đã xử lý";
+                return t!("Handled", "Đã xử lý");
             }
             return self
                 .access_issue()
-                .map_or("Chờ hạn mức", AccessIssue::label);
+                .map_or(t!("Waiting for limit", "Chờ hạn mức"), AccessIssue::label);
         }
         self.status.label()
     }
@@ -687,14 +837,16 @@ impl Session {
         match self.status() {
             Some(Status::Blocked) => self
                 .blocked()
-                .map_or("Cần xử lý", |n| self.turns[n].status_label()),
+                .map_or(t!("Needs attention", "Cần xử lý"), |n| {
+                    self.turns[n].status_label()
+                }),
             Some(state) => state.label(),
             None => empty,
         }
     }
     pub fn display(&self) -> &str {
         if self.title.is_empty() {
-            "Phiên mới"
+            t!("New session", "Phiên mới")
         } else {
             &self.title
         }

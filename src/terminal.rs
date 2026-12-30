@@ -51,7 +51,10 @@ impl Terminal {
                 && target
                     .bytes()
                     .all(|c| c.is_ascii_alphanumeric() || b"@-_.:".contains(&c)),
-            "Nhập bí danh SSH hoặc user@host"
+            t!(
+                "Enter an SSH alias or user@host",
+                "Nhập bí danh SSH hoặc user@host"
+            )
         );
         #[cfg(windows)]
         let (child, mut reader, master, console) = {
@@ -183,10 +186,14 @@ impl Terminal {
         self.send(format!("{}{enter}", self.line).into_bytes())
     }
     pub fn send(&self, bytes: Vec<u8>) -> Result<()> {
-        ensure!(bytes.len() <= 4096, "Mỗi lệnh tối đa 4 KiB");
-        self.input
-            .try_send(bytes)
-            .context("Terminal bận hoặc đã đóng")
+        ensure!(
+            bytes.len() <= 4096,
+            t!("Each command can be up to 4 KiB", "Mỗi lệnh tối đa 4 KiB")
+        );
+        self.input.try_send(bytes).context(t!(
+            "The terminal is busy or closed",
+            "Terminal bận hoặc đã đóng"
+        ))
     }
     pub fn drain(&mut self) -> bool {
         let mut buf = Vec::new();
@@ -220,7 +227,7 @@ pub fn forge(cwd: &Path, action: &str) -> Result<String> {
         "Actions" => &["gh", "run", "list", "--limit", "15"],
         "GitLab MR" => &["glab", "mr", "list", "--per-page", "15"],
         "Pipelines" => &["glab", "ci", "list", "--per-page", "15"],
-        _ => anyhow::bail!("Chọn nguồn"),
+        _ => anyhow::bail!(t!("Choose a source", "Chọn nguồn")),
     };
     let out = crate::process::output(
         crate::platform::command(args[0])
@@ -236,9 +243,12 @@ pub fn forge(cwd: &Path, action: &str) -> Result<String> {
     };
     ensure!(
         out.status.success(),
-        "Kiểm tra {} và đăng nhập CLI · {}",
-        args[0],
-        view(&out.stderr)
+        tf!(
+            "Check {} and sign in to the CLI · {}",
+            "Kiểm tra {} và đăng nhập CLI · {}",
+            args[0],
+            view(&out.stderr)
+        )
     );
     Ok(view(&out.stdout))
 }

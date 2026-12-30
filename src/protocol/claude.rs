@@ -85,7 +85,10 @@ fn message(text: &str, images: &[PathBuf]) -> Result<Value> {
             image::ImageFormat::Png => "image/png",
             image::ImageFormat::Jpeg => "image/jpeg",
             image::ImageFormat::WebP => "image/webp",
-            _ => bail!("Định dạng ảnh chưa hỗ trợ"),
+            _ => bail!(t!(
+                "This image format is not supported",
+                "Định dạng ảnh chưa hỗ trợ"
+            )),
         };
         blocks.push(json!({"type":"image","source":{"type":"base64","media_type":mime,"data":STANDARD.encode(data)}}));
     }
@@ -226,7 +229,7 @@ impl Runtime {
             {
                 return child.send(&response(
                     id,
-                    json!({"behavior":"deny","message":"Chỉ đọc"}),
+                    json!({"behavior":"deny","message":t!("Read-only", "Chỉ đọc")}),
                 ));
             }
             self.emit(Event::Request(Request {
@@ -259,14 +262,16 @@ impl Runtime {
                     return Ok(());
                 }
                 Some("ping" | "notifications/initialized") => json!({}),
-                _ => json!({"isError":true,"content":[{"type":"text","text":"Không hỗ trợ"}]}),
+                _ => {
+                    json!({"isError":true,"content":[{"type":"text","text":t!("Not supported", "Không hỗ trợ")}]})
+                }
             };
             return child.send(&response(
                 id,
                 json!({"mcp_response":{"jsonrpc":"2.0","id":msg["id"],"result":result}}),
             ));
         }
-        child.send(&json!({"type":"control_response","response":{"subtype":"error","request_id":id,"error":"Không hỗ trợ"}}))
+        child.send(&json!({"type":"control_response","response":{"subtype":"error","request_id":id,"error":t!("Not supported", "Không hỗ trợ")}}))
     }
 
     pub(super) fn claude(
@@ -299,7 +304,10 @@ impl Runtime {
             }
             ensure!(
                 ready || self.start.elapsed().as_secs() < 90,
-                "Claude chưa xác nhận phiên sau 90 giây. Kiểm tra kết nối và chạy claude auth status."
+                t!(
+                    "Claude did not confirm the session after 90 seconds. Check your connection and run claude auth status.",
+                    "Claude chưa xác nhận phiên sau 90 giây. Kiểm tra kết nối và chạy claude auth status."
+                )
             );
             let Some(row) = child.read(40)? else { continue };
             if row["type"] != "result" {
@@ -412,7 +420,7 @@ impl Runtime {
                                 .is_none_or(|id| *id != thread)
                             && job.snapshot.as_ref().is_none_or(|s| s.id != thread)
                             && job.thread.as_ref().is_none_or(|id| *id == thread),
-                        "Sai ID phiên Claude"
+                        t!("The Claude session ID is wrong", "Sai ID phiên Claude")
                     );
                     self.emit(Event::Ready {
                         thread,
@@ -477,7 +485,13 @@ impl Runtime {
                         result,
                         row["errors"]
                     );
-                    ensure!(ready, "Claude thiếu xác nhận phiên");
+                    ensure!(
+                        ready,
+                        t!(
+                            "Claude did not confirm the session",
+                            "Claude thiếu xác nhận phiên"
+                        )
+                    );
                     if !answer && !result.is_empty() {
                         self.emit(Event::Item(
                             String::new(),

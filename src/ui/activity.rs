@@ -112,11 +112,19 @@ fn resources(pid: u32, descendants: bool) -> Option<String> {
     let seconds = ticks as f64 / unsafe { libc::sysconf(libc::_SC_CLK_TCK) } as f64;
     let rss = pages as f64 * unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as f64 / 1048576.;
     let scope = if descendants {
-        format!("PID {pid} · {} tiến trình", seen.len())
+        tf!(
+            "PID {pid} · {} processes",
+            "PID {pid} · {} tiến trình",
+            seen.len()
+        )
     } else {
         "NyxOS".into()
     };
-    let suffix = if partial { " · một phần" } else { "" };
+    let suffix = if partial {
+        t!(" · partial", " · một phần")
+    } else {
+        ""
+    };
     Some(format!(
         "{scope} · CPU {seconds:.1} s · RSS {rss:.1} MiB{suffix}"
     ))
@@ -143,7 +151,8 @@ impl Desktop {
                 .map_or("", |api| api.key_env.as_str());
             ui.colored_label(
                 GOLD,
-                format!(
+                tf!(
+                    "{} · {} · Queue paused",
                     "{} · {} · Tạm dừng hàng chờ",
                     provider.label(),
                     issue.label()
@@ -153,8 +162,7 @@ impl Desktop {
         } else if let Some(seconds) = self.engine.quiet_seconds(s) {
             ui.colored_label(
                 GOLD,
-                format!(
-                    "{} chưa gửi cập nhật trong {seconds} giây. Bạn có thể chờ tiếp hoặc bấm Dừng.",
+                tf!("{} has not sent an update for {seconds} seconds. You can keep waiting or click Stop.", "{} chưa gửi cập nhật trong {seconds} giây. Bạn có thể chờ tiếp hoặc bấm Dừng.",
                     s.role.engine.label()
                 ),
             );
@@ -162,39 +170,42 @@ impl Desktop {
         ui.horizontal_wrapped(|ui| {
             if let Some(turn) = blocked {
                 if access.is_none() {
-                    let reason = turn
-                        .limit
-                        .as_ref()
-                        .map_or("Giới hạn dịch vụ".into(), Limit::reason);
+                    let reason = turn.limit.as_ref().map_or(
+                        t!("Service limit", "Giới hạn dịch vụ").into(),
+                        Limit::reason,
+                    );
                     let reset = turn
                         .reset_at
                         .and_then(|ts| chrono::DateTime::from_timestamp(ts, 0))
                         .map_or_else(
-                            || "Giờ đặt lại chưa rõ".into(),
+                            || t!("Reset time unknown", "Giờ đặt lại chưa rõ").into(),
                             |date| {
                                 date.with_timezone(&chrono::Local)
-                                    .format("Đặt lại %d/%m %H:%M")
+                                    .format(t!("Resets %d %b %H:%M", "Đặt lại %d/%m %H:%M"))
                                     .to_string()
                             },
                         );
                     ui.colored_label(GOLD, format!("{reason} · {reset}"));
                 }
-                if ui.add(primary("Thử lại")).clicked() {
+                if ui.add(primary(t!("Retry", "Thử lại"))).clicked() {
                     action = Some(true)
                 }
                 if ui
-                    .button("Bỏ lượt")
-                    .on_hover_text("Giữ các tin tiếp theo ở trạng thái tạm dừng")
+                    .button(t!("Skip turn", "Bỏ lượt"))
+                    .on_hover_text(t!(
+                        "Keep the next messages paused",
+                        "Giữ các tin tiếp theo ở trạng thái tạm dừng"
+                    ))
                     .clicked()
                 {
                     action = Some(false)
                 }
                 if access.is_some() {
-                    if ui.button("Kết nối AI").clicked() {
+                    if ui.button(t!("AI connections", "Kết nối AI")).clicked() {
                         self.desk.page = Some(Page::Connections);
                     }
                     if s.queued() > 0 {
-                        ui.small(format!("{} tin đang chờ", s.queued()));
+                        ui.small(tf!("{} messages waiting", "{} tin đang chờ", s.queued()));
                     }
                     return;
                 }
@@ -215,27 +226,30 @@ impl Desktop {
                     .collect::<Vec<_>>();
                 choices.sort_by_key(|s| std::cmp::Reverse(s.updated));
                 if !choices.is_empty() {
-                    ui.menu_button("Phiên cùng dự án", |ui| {
-                        for other in choices.iter().take(15) {
-                            if ui
-                                .button(format!(
-                                    "#{} · {}",
-                                    other.id,
-                                    context::truncate(other.display(), 64)
-                                ))
-                                .clicked()
-                            {
-                                old = Some(other.id);
-                                ui.close_menu();
+                    ui.menu_button(
+                        t!("Sessions in this project", "Phiên cùng dự án"),
+                        |ui| {
+                            for other in choices.iter().take(15) {
+                                if ui
+                                    .button(format!(
+                                        "#{} · {}",
+                                        other.id,
+                                        context::truncate(other.display(), 64)
+                                    ))
+                                    .clicked()
+                                {
+                                    old = Some(other.id);
+                                    ui.close_menu();
+                                }
                             }
-                        }
-                    });
+                        },
+                    );
                 }
             } else if ui
                 .button(if paused {
-                    "Tiếp tục hàng chờ"
+                    t!("Resume queue", "Tiếp tục hàng chờ")
                 } else {
-                    "Tạm dừng hàng chờ"
+                    t!("Pause queue", "Tạm dừng hàng chờ")
                 })
                 .clicked()
             {
@@ -274,14 +288,15 @@ impl Desktop {
         let mut open = None;
         let mut sleep = None;
         ui.horizontal_wrapped(|ui| {
-            ui.heading(format!(
+            ui.heading(tf!(
+                "{} need attention",
                 "{} cần xử lý",
                 rows.iter().filter(|r| !r.0).count()
             ));
-            if ui.button("Quy trình").clicked() {
+            if ui.button(t!("Workflows", "Quy trình")).clicked() {
                 self.desk.page = Some(Page::Flows)
             }
-            if ui.button("Kết nối AI").clicked() {
+            if ui.button(t!("AI connections", "Kết nối AI")).clicked() {
                 self.desk.page = Some(Page::Connections)
             }
         });
@@ -307,9 +322,12 @@ impl Desktop {
             self.hub.sampling = Some(background(ui.ctx(), move || Ok(samples(pids, app))));
         }
         if let Some(usage) = self.hub.samples.get(&app) {
-            ui.small(usage).on_hover_text(if cfg!(any(windows,target_os="macos")) { "CPU và RAM của từng tiến trình chính. CPU tính bằng giây tích lũy." } else { "Mỗi phiên tính cả tiến trình con đang sống. CPU tính bằng giây tích lũy. Tổng RSS có thể đếm trùng vùng nhớ dùng chung." });
+            ui.small(usage).on_hover_text(if cfg!(any(windows,target_os="macos")) { t!("CPU and RAM of each main process. CPU is total seconds used.", "CPU và RAM của từng tiến trình chính. CPU tính bằng giây tích lũy.") } else { t!("Each session includes its running child processes. CPU is total seconds used. Total RSS may count shared memory more than once.", "Mỗi phiên tính cả tiến trình con đang sống. CPU tính bằng giây tích lũy. Tổng RSS có thể đếm trùng vùng nhớ dùng chung.") });
         }
-        ui.small("Ngủ giải phóng bộ nhớ cục bộ. Chỗ trên dịch vụ do nhà cung cấp quản lý.");
+        ui.small(t!(
+            "Sleep frees local memory. The provider manages your slots on its service.",
+            "Ngủ giải phóng bộ nhớ cục bộ. Chỗ trên dịch vụ do nhà cung cấp quản lý."
+        ));
         if !self.engine.pids.is_empty() {
             ui.ctx().request_repaint_after(Duration::from_secs(2))
         }
@@ -327,7 +345,11 @@ impl Desktop {
                 let limited = sessions.filter(|s| s.blocked().is_some()).count();
                 ui.colored_label(
                     if limited > 0 { GOLD } else { SECONDARY },
-                    format!("{}   {active} chạy · {limited} chờ xử lý   ", p.label()),
+                    tf!(
+                        "{}   {active} running · {limited} waiting   ",
+                        "{}   {active} chạy · {limited} chờ xử lý   ",
+                        p.label()
+                    ),
                 );
             }
         });
@@ -337,7 +359,7 @@ impl Desktop {
                 if normal && inactive && !idle {
                     idle = true;
                     ui.add_space(12.);
-                    ui.heading("Các phiên khác");
+                    ui.heading(t!("Other sessions", "Các phiên khác"));
                 }
                 let Some(i) = self.engine.index(id) else {
                     continue;
@@ -356,24 +378,27 @@ impl Desktop {
                         {
                             open = Some(id)
                         }
-                        ui.colored_label(status_color(s.status()), s.status_label("Lịch sử"));
+                        ui.colored_label(
+                            status_color(s.status()),
+                            s.status_label(t!("History", "Lịch sử")),
+                        );
                         if s.status() == Some(&Status::Waiting)
-                            && ui.add(primary("Duyệt")).clicked()
+                            && ui.add(primary(t!("Review", "Duyệt"))).clicked()
                         {
                             open = Some(id);
                             self.approval_open = true;
                         }
                         if s.paused {
-                            ui.colored_label(GOLD, "Đang tạm dừng");
+                            ui.colored_label(GOLD, t!("Paused", "Đang tạm dừng"));
                         }
                         if s.queued() > 0 {
-                            ui.small(format!("{} lệnh chờ", s.queued()));
+                            ui.small(tf!("{} requests waiting", "{} lệnh chờ", s.queued()));
                         }
                         if let Some(pid) = self.engine.pids.get(&id) {
                             if let Some(v) = self.hub.samples.get(pid) {
                                 ui.small(v);
                             }
-                            if inactive && ui.button("Ngủ").clicked() {
+                            if inactive && ui.button(t!("Sleep", "Ngủ")).clicked() {
                                 sleep = Some(id)
                             }
                         }
@@ -385,7 +410,10 @@ impl Desktop {
                             .or_else(|| s.turns.last())
                     {
                         if t.status == Status::Done && !t.verified() {
-                            ui.colored_label(GOLD, format!("Chưa xác minh · {}", t.required_test));
+                            ui.colored_label(
+                                GOLD,
+                                tf!("Not verified · {}", "Chưa xác minh · {}", t.required_test),
+                            );
                         }
                         if t.access_issue().is_none() {
                             ui.small(context::truncate(t.answer(), 200));
@@ -408,7 +436,7 @@ impl Desktop {
         egui::ScrollArea::vertical().show(ui, |ui| self.connection_form(ui));
     }
     fn connection_form(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Nhà cung cấp");
+        ui.heading(t!("Providers", "Nhà cung cấp"));
         let mut open = None;
         for session in &self.engine.sessions {
             if let Some(n) = session.blocked()
@@ -421,7 +449,10 @@ impl Desktop {
                     .api(provider)
                     .map_or("", |a| a.key_env.as_str());
                 ui.horizontal_wrapped(|ui| {
-                    if ui.link(format!("Mở phiên #{}", session.id)).clicked() {
+                    if ui
+                        .link(tf!("Open session #{}", "Mở phiên #{}", session.id))
+                        .clicked()
+                    {
                         open = Some(session.id);
                     }
                     ui.colored_label(GOLD, issue.message(provider, key));
@@ -432,9 +463,9 @@ impl Desktop {
             self.select(id);
         }
         ui.label("Codex   ·   Claude Code");
-        ui.small("Dùng cấu hình đăng nhập CLI trên máy. Chọn AI khi tạo phiên hoặc chỉnh vai trò.");
+        ui.small(t!("Uses the CLI sign-in on this machine. Choose the AI when creating a session or editing a role.", "Dùng cấu hình đăng nhập CLI trên máy. Chọn AI khi tạo phiên hoặc chỉnh vai trò."));
         ui.add_space(12.);
-        ui.heading("Model qua API");
+        ui.heading(t!("Models through an API", "Model qua API"));
         let mut changed = false;
         if let Some(task) = self.hub.refreshing.as_ref()
             && let Some(result) = task.finish(&mut self.engine.settings)
@@ -443,7 +474,10 @@ impl Desktop {
             match result {
                 Ok(count) => {
                     changed = true;
-                    self.note(format!("Đã tải {count} model. Chọn model khi tạo phiên."));
+                    self.note(tf!(
+                        "Loaded {count} models. Choose one when creating a session.",
+                        "Đã tải {count} model. Chọn model khi tạo phiên."
+                    ));
                 }
                 Err(e) => self.error(e),
             }
@@ -458,13 +492,16 @@ impl Desktop {
                 } else if ui
                     .add_enabled(
                         api.enabled && self.hub.refreshing.is_none(),
-                        egui::Button::new("Tải lại model"),
+                        egui::Button::new(t!("Reload models", "Tải lại model")),
                     )
                     .clicked()
                 {
                     self.hub.refreshing = Some(api_form::Refresh::start(ui.ctx(), api.clone()));
                 }
-                if ui.button("Sửa biến khóa").clicked() {
+                if ui
+                    .button(t!("Edit key variable", "Sửa biến khóa"))
+                    .clicked()
+                {
                     self.hub.key_edit = Some((api.id, api.key_env.clone()));
                 }
                 if let Some(model) = api.models.first() {
@@ -474,8 +511,7 @@ impl Desktop {
             if let Some((id, name)) = &mut self.hub.key_edit
                 && *id == api.id
             {
-                ui.small(format!(
-                    "Chỉ nhập tên biến. Khi gửi yêu cầu, NyxOS gửi khóa đến {}.",
+                ui.small(tf!("Enter only the variable name. When you send a request, NyxOS sends the key to {}.", "Chỉ nhập tên biến. Khi gửi yêu cầu, NyxOS gửi khóa đến {}.",
                     api.base_url
                 ));
                 let mut cancel = false;
@@ -485,10 +521,13 @@ impl Desktop {
                             .hint_text("NYX_API_KEY")
                             .char_limit(96),
                     );
-                    if ui.button("Lưu tên biến").clicked() {
+                    if ui
+                        .button(t!("Save variable name", "Lưu tên biến"))
+                        .clicked()
+                    {
                         save_key = Some((*id, name.trim().to_owned()));
                     }
-                    cancel = ui.button("Hủy").clicked();
+                    cancel = ui.button(t!("Cancel", "Hủy")).clicked();
                 });
                 if cancel {
                     self.hub.key_edit = None;
@@ -499,23 +538,26 @@ impl Desktop {
             match self.update_key_env(id, name) {
                 Ok(()) => {
                     self.hub.key_edit = None;
-                    self.note("Đã lưu tên biến. Mở phiên và chọn Thử lại khi khóa đã sẵn sàng.");
+                    self.note(t!("Variable name saved. Open the session and choose Retry once the key is ready.", "Đã lưu tên biến. Mở phiên và chọn Thử lại khi khóa đã sẵn sàng."));
                 }
                 Err(e) => self.error(e),
             }
         }
-        if let Some(api) = self
-            .hub
-            .api_form
-            .show(ui, &self.engine.settings, "Thêm kết nối API")
-        {
+        if let Some(api) = self.hub.api_form.show(
+            ui,
+            &self.engine.settings,
+            t!("Add API connection", "Thêm kết nối API"),
+        ) {
             let mut cfg = self.engine.settings.clone();
             cfg.apis.push(api);
             match self.engine.store.save_settings(&cfg) {
                 Ok(()) => {
                     self.engine.settings = cfg;
                     self.hub.api_form = Default::default();
-                    self.note("Đã thêm API. Chọn model trong Phiên mới hoặc Cấu hình agent.");
+                    self.note(t!(
+                        "API added. Choose a model in New session or Configure agent.",
+                        "Đã thêm API. Chọn model trong Phiên mới hoặc Cấu hình agent."
+                    ));
                 }
                 Err(e) => self.error(e),
             }
@@ -526,9 +568,14 @@ impl Desktop {
                 ui.separator();
                 ui.horizontal_wrapped(|ui| {
                     changed |= ui.checkbox(&mut c.enabled, c.id.as_str()).changed();
-                    changed |= ui.checkbox(&mut c.writes, "Cho phép vai trò ghi").changed();
+                    changed |= ui
+                        .checkbox(
+                            &mut c.writes,
+                            t!("Allow writing roles", "Cho phép vai trò ghi"),
+                        )
+                        .changed();
                     if !c.executable.is_file() {
-                        ui.colored_label(RED, "Không tìm thấy adapter");
+                        ui.colored_label(RED, t!("Adapter not found", "Không tìm thấy adapter"));
                     }
                 });
                 ui.monospace(c.executable.display().to_string());
@@ -539,9 +586,12 @@ impl Desktop {
             self.engine.save_config()
         }
         ui.add_space(20.);
-        ui.heading("Thêm adapter cục bộ");
-        ui.small("Chọn chương trình tin cậy hỗ trợ NYX JSONL v1.");
-        ui.small("Adapter chạy với quyền tài khoản máy và tự thực thi giới hạn đọc. Dùng CLI để đăng nhập.");
+        ui.heading(t!("Add a local adapter", "Thêm adapter cục bộ"));
+        ui.small(t!(
+            "Choose a trusted program that supports NYX JSONL v1.",
+            "Chọn chương trình tin cậy hỗ trợ NYX JSONL v1."
+        ));
+        ui.small(t!("The adapter runs with your account's permissions and enforces read limits itself. Use its CLI to sign in.", "Adapter chạy với quyền tài khoản máy và tự thực thi giới hạn đọc. Dùng CLI để đăng nhập."));
         if let Some(example) = std::env::current_exe()
             .ok()
             .and_then(|exe| {
@@ -562,8 +612,14 @@ impl Desktop {
             })
             .filter(|path| path.is_file())
             && ui
-                .button("Điền mẫu máy chủ cục bộ")
-                .on_hover_text("Chat văn bản · 127.0.0.1:11434/v1/chat/completions")
+                .button(t!(
+                    "Fill in local server template",
+                    "Điền mẫu máy chủ cục bộ"
+                ))
+                .on_hover_text(t!(
+                    "Text chat · 127.0.0.1:11434/v1/chat/completions",
+                    "Chat văn bản · 127.0.0.1:11434/v1/chat/completions"
+                ))
                 .clicked()
         {
             self.hub.name = "local-ai".into();
@@ -574,13 +630,27 @@ impl Desktop {
             .file_stem()
             .is_some_and(|s| s == "nyx_local");
         let hint = if local {
-            "Model có sẵn trên máy chủ"
+            t!(
+                "A model available on the server",
+                "Model có sẵn trên máy chủ"
+            )
         } else {
-            "Tùy chọn, cách nhau bằng dấu phẩy"
+            t!(
+                "Optional, separated by commas",
+                "Tùy chọn, cách nhau bằng dấu phẩy"
+            )
         };
         for (label, field, hint) in [
-            ("ID", &mut self.hub.name, "Ví dụ  local-ai"),
-            ("Tệp thực thi", &mut self.hub.path, "/đường/dẫn/adapter"),
+            (
+                "ID",
+                &mut self.hub.name,
+                t!("For example  local-ai", "Ví dụ  local-ai"),
+            ),
+            (
+                t!("Executable", "Tệp thực thi"),
+                &mut self.hub.path,
+                t!("/path/to/adapter", "/đường/dẫn/adapter"),
+            ),
             ("Model", &mut self.hub.models, hint),
         ] {
             ui.label(label);
@@ -590,10 +660,19 @@ impl Desktop {
                     .desired_width(480.),
             );
         }
-        ui.checkbox(&mut self.hub.writes, "Cho phép vai trò ghi");
-        if ui.add(primary("Thêm và bật")).clicked() {
+        ui.checkbox(
+            &mut self.hub.writes,
+            t!("Allow writing roles", "Cho phép vai trò ghi"),
+        );
+        if ui
+            .add(primary(t!("Add and turn on", "Thêm và bật")))
+            .clicked()
+        {
             match self.register() {
-                Ok(()) => self.note("Đã thêm AI. Chọn nhà cung cấp trong Phiên mới."),
+                Ok(()) => self.note(t!(
+                    "AI added. Choose the provider in New session.",
+                    "Đã thêm AI. Chọn nhà cung cấp trong Phiên mới."
+                )),
                 Err(e) => self.error(e),
             }
         }
@@ -604,7 +683,7 @@ impl Desktop {
             .apis
             .iter_mut()
             .find(|api| api.id == id)
-            .context("Thiếu kết nối API")?;
+            .context(t!("The API connection is missing", "Thiếu kết nối API"))?;
         api.key_env = name;
         api.validate()?;
         self.engine.store.save_settings(&settings)?;
@@ -625,12 +704,15 @@ impl Desktop {
         let executable = PathBuf::from(self.hub.path.trim());
         anyhow::ensure!(
             executable.is_absolute() && crate::platform::executable(&executable),
-            "Chọn đường dẫn tuyệt đối đến tệp có quyền thực thi"
+            t!(
+                "Choose the absolute path of an executable file",
+                "Chọn đường dẫn tuyệt đối đến tệp có quyền thực thi"
+            )
         );
         let mut cfg = self.engine.settings.clone();
         anyhow::ensure!(
             !cfg.connectors.iter().any(|c| c.id == id) && !cfg.apis.iter().any(|a| a.id == id),
-            "ID đã có trong danh sách"
+            t!("That ID is already in the list", "ID đã có trong danh sách")
         );
         let models: Vec<String> = self
             .hub
@@ -641,8 +723,20 @@ impl Desktop {
             .map(String::from)
             .collect();
         if executable.file_stem().is_some_and(|s| s == "nyx_local") {
-            anyhow::ensure!(!models.is_empty(), "Điền model có sẵn trên máy chủ cục bộ");
-            anyhow::ensure!(!self.hub.writes, "Mẫu máy chủ cục bộ chỉ hỗ trợ đọc");
+            anyhow::ensure!(
+                !models.is_empty(),
+                t!(
+                    "Enter a model available on the local server",
+                    "Điền model có sẵn trên máy chủ cục bộ"
+                )
+            );
+            anyhow::ensure!(
+                !self.hub.writes,
+                t!(
+                    "The local server template is read-only",
+                    "Mẫu máy chủ cục bộ chỉ hỗ trợ đọc"
+                )
+            );
         }
         cfg.connectors.push(Connector {
             id,
@@ -670,8 +764,11 @@ mod tests {
         let tree = resources(pid, true).unwrap();
         let app = resources(pid, false).unwrap();
         child.wait().unwrap();
-        assert!(tree.contains("tiến trình") && !tree.contains("· 1 tiến trình"));
-        assert!(app.starts_with("NyxOS · CPU") && !app.contains("tiến trình"));
+        assert!(
+            tree.contains(t!("processes", "tiến trình"))
+                && !tree.contains(t!("· 1 processes", "· 1 tiến trình"))
+        );
+        assert!(app.starts_with("NyxOS · CPU") && !app.contains(t!("processes", "tiến trình")));
     }
 }
 

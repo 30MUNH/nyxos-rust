@@ -281,8 +281,6 @@ fn terminal_and_mobile_are_local_and_explicit() -> Result<()> {
     };
     assert!(fetch("wrong")?.contains("404"));
     let page = fetch(mobile.url.rsplit('/').next().unwrap())?;
-    assert!(
-        page.contains("Hoàn tất") && !page.contains("secret message") && !page.contains("project")
-    );
+    assert!(page.contains("Done") && !page.contains("secret message") && !page.contains("project"));
     Ok(())
 }
