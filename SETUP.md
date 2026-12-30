@@ -1,35 +1,43 @@
-# Bắt đầu với NyxOS Rust
+# Set up NyxOS Rust
 
-Mỗi agent có thể dùng model riêng qua API, Codex CLI, Claude Code hoặc adapter. Để bắt đầu chỉ với một máy chủ chat, chọn [Dùng model khác](#dùng-model-khác).
+Each agent can use its own model through an API, Codex CLI, Claude Code or an adapter. To start with just a chat server, go to [Use another model](#use-another-model).
 
-## 1. Chuẩn bị và chạy
+The interface is in Vietnamese. This guide gives each label as it appears on screen, followed by its English meaning.
 
-Nếu đã có gói desktop, giải nén và mở tệp chạy theo hệ điều hành. [Hướng dẫn cho Windows, macOS và Linux](docs/START.md)
+## 1. Prepare and run
 
-Để chạy từ mã nguồn, cài Rust stable hỗ trợ edition 2024, Cargo và Git. Ứng dụng dùng OpenGL 3.3. Windows dùng Rust MSVC và Visual Studio Build Tools với Desktop development with C++. macOS cần Xcode Command Line Tools. Linux cần trình liên kết C và môi trường X11 hoặc Wayland. Từ thư mục chứa `Cargo.toml`, chạy
+If you have a desktop package, extract it and open the executable for your system. [Windows, macOS and Linux instructions](docs/START.md)
+
+To run from source, install Git, Cargo and stable Rust with edition 2024 support. The app uses OpenGL 3.3. Each system also needs its own build tools:
+
+- **Windows:** Rust MSVC and Visual Studio Build Tools with Desktop development with C++.
+- **macOS:** Xcode Command Line Tools.
+- **Linux:** a C linker and an X11 or Wayland session.
+
+From the folder containing `Cargo.toml`, run
 
 ```bash
 cargo run --locked --release --bin nyxos-rust
 ```
 
-Nếu dùng CLI, cài và đăng nhập công cụ bạn chọn trong terminal của cùng tài khoản hệ điều hành. Kiểm tra bằng `codex --version` hoặc `claude --version`. Bạn có thể cấu hình đội trước khi đăng nhập. Dòng **Đã tìm thấy CLI** chỉ xác nhận tìm được tệp thực thi. Mỗi dịch vụ xác định model, mức suy luận và hạn mức khả dụng khi bạn gửi lệnh.
+If you use a CLI, install it and sign in from a terminal under the same operating system account. Check it with `codex --version` or `claude --version`. You can configure the team before signing in. **Đã tìm thấy CLI** (CLI found) only means the executable was found. The provider decides which models, effort levels and limits are available when you send a request.
 
-Trên Windows, dùng CLI cài trên Windows. Nếu bản npm chỉ hiện lệnh `.cmd`, NyxOS tìm thêm tệp `.exe` gốc của Codex và Claude Code trong thư mục npm. Có thể đặt đường dẫn đến tệp `.exe` trong PowerShell rồi mở ứng dụng từ cùng cửa sổ
+On Windows, use a CLI installed on Windows. If an npm install only exposes a `.cmd` command, NyxOS also looks for the original Codex or Claude Code `.exe` in the npm folder. You can set the path to the `.exe` in PowerShell and open the app from the same window
 
 ```powershell
 $env:NYX_CODEX_BIN = 'C:\Tools\codex.exe'
 .\nyxos-rust.exe
 ```
 
-Trên macOS, NyxOS tìm thêm trong `~/.local/bin`, `~/.cargo/bin`, `/opt/homebrew/bin` và `/usr/local/bin`. Nếu cần chỉ rõ tệp chạy trên Linux hoặc macOS, đặt biến tương ứng trước khi mở ứng dụng, ví dụ
+On macOS, NyxOS also looks in `~/.local/bin`, `~/.cargo/bin`, `/opt/homebrew/bin` and `/usr/local/bin`. To name an executable on Linux or macOS, set the variable before opening the app, for example
 
 ```bash
-NYX_CODEX_BIN="/đường/dẫn/codex" NYX_CLAUDE_BIN="/đường/dẫn/claude" ./target/release/nyxos-rust
+NYX_CODEX_BIN="/path/to/codex" NYX_CLAUDE_BIN="/path/to/claude" ./target/release/nyxos-rust
 ```
 
-### Thêm vào menu ứng dụng
+### Add to the application menu
 
-Trên Linux có thể chạy trực tiếp từ thư mục build. Để cài cho tài khoản hiện tại, bảo đảm phiên desktop có `~/.local/bin` trong `PATH`, rồi chạy từ thư mục mã nguồn
+On Linux you can run the app from the build folder. To install it for your account, make sure your desktop session has `~/.local/bin` in `PATH`, then run this from the source folder
 
 ```bash
 install -Dm755 target/release/nyxos-rust "$HOME/.local/bin/nyxos-rust"
@@ -37,39 +45,39 @@ install -Dm644 assets/nyxos.png "$HOME/.local/share/icons/hicolor/192x192/apps/i
 install -Dm644 io.nyxos.rust.desktop "$HOME/.local/share/applications/io.nyxos.rust.desktop"
 ```
 
-Các lệnh này thay thế bản cài cùng tên. Mở **NyxOS Rust** từ menu. Nếu terminal nhận CLI còn menu báo thiếu, kiểm tra `PATH` của phiên desktop hoặc mở bằng lệnh có biến môi trường ở trên.
+These commands replace an existing install with the same name. Open **NyxOS Rust** from the menu. If the terminal finds your CLI but the menu version does not, check the desktop session's `PATH` or start the app with the variables above.
 
-## 2. Chọn cách thiết lập
+## 2. Choose how to start
 
-![Màn hình thiết lập đội với trạng thái CLI và bốn cách bắt đầu](docs/images/start.png)
+![Team setup screen with CLI status and four ways to start](docs/images/start.png)
 
-| Nút | Khi nào dùng | Điều xảy ra |
+| Button | When to use it | What happens |
 | --- | --- | --- |
-| **Dùng model khác** | Đã có máy chủ cục bộ hoặc tài khoản API | Chọn model chat, xem lại và phân công theo vai trò. |
-| **Quét và xem gợi ý** | Đã có phiên Codex hoặc Claude trên máy | Chọn nguồn, xem đề xuất theo chuyên môn và điều chỉnh trước khi lưu. |
-| **Tự thiết lập** | Muốn tự chọn hoặc chưa có lịch sử | Mở bảng đầy đủ để chọn agent, nhà cung cấp và model. |
-| **Dùng đội mặc định** | Muốn vào làm ngay. Đây là nút chính khi NyxOS tìm thấy CLI. | Lưu toàn bộ vai trò với model và Effort theo CLI. Nếu chỉ tìm thấy Claude, ứng dụng ưu tiên Claude. Các trường hợp còn lại mặc định là Codex. |
+| **Dùng đội mặc định** (Use the default team) | You want to start now. This is the main button when NyxOS finds a CLI. | Saves every role with the CLI's own model and effort. If only Claude is found, the app uses Claude. Otherwise it uses Codex. |
+| **Dùng model khác** (Use another model) | You have a local server or an API account. | You choose a chat model, review it and assign it to roles. |
+| **Quét và xem gợi ý** (Scan and see suggestions) | You already have Codex or Claude sessions on this machine. | You choose the sources, then review and adjust the suggested roles before saving. |
+| **Tự thiết lập** (Set up manually) | You want to choose everything, or have no history. | Opens the full table of agents, providers and models. |
 
-Chỉ **Quét và xem gợi ý** đọc lịch sử. Để xem lại, mở **Đội ngũ AI → Thiết lập đội**. Trên hồ sơ đã có, tích từng dòng cần cập nhật. **Hủy** bỏ bản nháp. Các phiên đã tạo sử dụng cấu hình riêng của phiên.
+Only **Quét và xem gợi ý** reads your history. To return to setup, open **Đội ngũ AI → Thiết lập đội** (AI team → Set up team). In an existing profile, tick each row you want to update. **Hủy** (Cancel) discards the draft. Sessions that already exist keep their own configuration.
 
-### Dùng model khác
+### Use another model
 
-Cần `curl` trong `PATH` và một máy chủ hỗ trợ OpenAI Chat Completions. Bạn có thể hoàn tất thiết lập chỉ với kết nối này.
+You need `curl` in `PATH` and a server that supports OpenAI Chat Completions. This connection alone is enough to finish setup.
 
-1. Chọn **Dùng model khác** ở lần mở đầu hoặc **Ctrl+J → Kết nối AI** nếu đã có hồ sơ.
-2. Chọn một mẫu trong bảng hoặc **Tùy chỉnh**. Dùng ID kết nối riêng, ví dụ `my-ai`. Dán URL gốc đã có phần phiên bản, chẳng hạn `https://example.org/v1`. Máy chủ từ xa cần HTTPS. HTTP được hỗ trợ trên địa chỉ loopback.
-3. Với máy chủ có xác thực, đặt khóa vào biến môi trường trước khi mở NyxOS. Trong ứng dụng chỉ điền tên biến gồm chữ in hoa, chữ số, dấu gạch dưới và kết thúc bằng `_API_KEY`. Để trống ô này với máy chủ cho phép truy cập ẩn danh.
-4. Bấm **Lấy danh sách model** và chọn một model chat. Nếu máy chủ thiếu `GET /models` hoặc danh sách có cả model khác, nhập trực tiếp ID chat do nhà cung cấp cấp. Ví dụ về định dạng là `org/model` hoặc `model:7b`.
-5. Bấm **Dùng model này**, kiểm tra từng dòng, rồi chọn **Áp dụng cho phiên mới**. Với hồ sơ đã có, bấm **Thêm kết nối API** rồi chọn AI ở **Phiên mới** hoặc **Đội ngũ AI → Sửa**. Dùng **Tải lại model** khi máy chủ bổ sung model.
+1. Choose **Dùng model khác** on first launch, or **Ctrl+J → Kết nối AI** (AI connections) in an existing profile.
+2. Pick a template from the table or **Tùy chỉnh** (Custom). Give the connection its own ID, such as `my-ai`. Paste the base URL including its version, such as `https://example.org/v1`. Remote servers need HTTPS. HTTP works for loopback addresses.
+3. If the server needs a key, put the key in an environment variable before opening NyxOS. In the app, enter only the variable's name. It must use capital letters, digits and underscores, and end in `_API_KEY`. Leave the field empty if the server allows anonymous access.
+4. Click **Lấy danh sách model** (Get model list) and choose a chat model. If the server has no `GET /models`, or the list includes other kinds of model, type the chat model ID from your provider. IDs look like `org/model` or `model:7b`.
+5. Click **Dùng model này** (Use this model), check each row, then choose **Áp dụng cho phiên mới** (Apply to new sessions). In an existing profile, click **Thêm kết nối API** (Add API connection), then select it under **Phiên mới** (New session) or **Đội ngũ AI → Sửa** (AI team → Edit). Use **Tải lại model** (Reload models) when the server adds models.
 
-| Mẫu | URL gốc | Biến môi trường gợi ý |
+| Template | Base URL | Suggested environment variable |
 | --- | --- | --- |
-| [Ollama](https://docs.ollama.com/api/openai-compatibility) | `http://127.0.0.1:11434/v1` | Để trống với máy chủ cục bộ mặc định |
-| [LM Studio](https://lmstudio.ai/docs/developer/openai-compat) | `http://127.0.0.1:1234/v1` | Theo thiết lập máy chủ |
+| [Ollama](https://docs.ollama.com/api/openai-compatibility) | `http://127.0.0.1:11434/v1` | Leave empty for a default local server |
+| [LM Studio](https://lmstudio.ai/docs/developer/openai-compat) | `http://127.0.0.1:1234/v1` | Depends on your server settings |
 | [Gemini](https://ai.google.dev/gemini-api/docs/openai) | `https://generativelanguage.googleapis.com/v1beta/openai` | `GEMINI_API_KEY` |
 | [OpenRouter](https://openrouter.ai/docs/quickstart) | `https://openrouter.ai/api/v1` | `OPENROUTER_API_KEY` |
 
-Ví dụ dùng Bash trên Linux hoặc macOS, nhập khóa khi được hỏi rồi mở ứng dụng từ cùng terminal.
+In Bash on Linux or macOS, enter the key when asked and open the app from the same terminal.
 
 ```bash
 read -rs -p "API key " NYX_API_KEY
@@ -77,47 +85,48 @@ export NYX_API_KEY
 ./nyxos-rust
 ```
 
-Trên macOS, thay dòng cuối bằng `/Applications/NyxOS.app/Contents/MacOS/NyxOS` nếu dùng gói desktop. Trên Windows, mở PowerShell trong thư mục đã giải nén.
+With the macOS desktop package, replace the last line with `/Applications/NyxOS.app/Contents/MacOS/NyxOS`. On Windows, open PowerShell in the extracted folder.
 
 ```powershell
 $env:NYX_API_KEY = (Get-Credential -UserName nyx -Message "API key").GetNetworkCredential().Password
 .\nyxos-rust.exe
 ```
 
-Trong hai ví dụ trên, điền `NYX_API_KEY` vào ô tên biến. NyxOS lưu tên biến, URL và danh sách model trong hồ sơ. Khi lấy danh sách hoặc nhắn tin, khóa được gửi dưới dạng Bearer tới máy chủ đã chọn. [Dữ liệu gửi kèm mỗi lượt](docs/USAGE.md#kết-nối-thêm-ai)
+In both examples, enter `NYX_API_KEY` as the variable name. NyxOS stores the variable name, URL and model list in your profile. When it gets the model list or sends a message, it sends the key as a Bearer token to the server you chose. [Data sent with each turn](docs/USAGE.md#connect-more-ai)
 
-### Cách NyxOS gợi ý
+### How NyxOS suggests roles
 
-Mở **Quét và xem gợi ý**, chọn nguồn rồi bấm **Bắt đầu quét**. Một tác vụ nền đọc các tệp JSONL trong nguồn đã chọn trên máy.
+Open **Quét và xem gợi ý**, choose the sources and click **Bắt đầu quét** (Start scan). A background task reads JSONL files from those sources on your machine.
 
-| Nguồn | Thư mục mặc định | Nếu đã đặt biến môi trường |
+| Source | Default folder | If the environment variable is set |
 | --- | --- | --- |
 | Codex CLI | `~/.codex/sessions/` | `$CODEX_HOME/sessions/` |
 | Claude Code | `~/.claude/projects/` | `$CLAUDE_CONFIG_DIR/projects/` |
 
-- Ứng dụng xét tối đa 4.096 mục mỗi nguồn, chọn tối đa 48 tệp theo thời gian sửa gần nhất, đọc tối đa 1 MiB đầu tệp và 16 MiB mỗi nguồn. Các yêu cầu ở cuối phiên dài có thể nằm ngoài mẫu.
-- NyxOS đối chiếu từ khóa tiếng Việt và tiếng Anh trong tin người dùng với vai trò có sẵn. Ví dụ, “sửa API” gợi ý `backend-dev`, “thiết kế giao diện” gợi ý `ui-designer`. Một phiên có thể gợi ý nhiều chuyên môn, mỗi chuyên môn được tính một lần trong phiên đó. Mỗi vai trò ưu tiên CLI đã cài, sau đó tới số phiên liên quan và tổng số phiên.
-- Tệp thiếu thư mục làm việc hợp lệ, phiên con nhận diện được, liên kết tượng trưng và dòng lỗi định dạng được bỏ qua. Kết quả công cụ và câu trả lời của AI được loại khỏi việc phân loại. Nếu mẫu thiếu tín hiệu, bạn có thể tự chọn từ danh sách đầy đủ.
-- Bước quét chạy cục bộ, dùng **0 token AI**. Kết quả tạm gồm số đếm và ID model nhận diện được. NyxOS chỉ lưu cấu hình bạn chấp nhận. Các phiên nguồn ở nguyên vị trí, tách biệt với danh sách chat NyxOS. Dùng **Dừng quét** khi đang đọc hoặc **Quay lại** để bỏ bản đề xuất.
+- **What is read:** the app considers up to 4,096 entries per source and picks up to 48 of the most recently modified files. It reads at most the first 1 MiB of each file and 16 MiB per source, so requests late in a long session may be missed.
+- **How roles are matched:** NyxOS compares Vietnamese and English keywords in your messages with the built-in roles. For example, "sửa API" (fix the API) suggests `backend-dev` and "thiết kế giao diện" (design the interface) suggests `ui-designer`. A session can suggest several roles, each counted once. Each role prefers an installed CLI, then the number of related sessions, then the total number of sessions.
+- **What is skipped:** files without a valid working folder, recognizable child sessions, symbolic links and malformed lines. Tool results and AI answers are not used for matching. If the sample gives too little to go on, choose from the full list yourself.
+- **Where it runs:** the scan is local and uses **0 AI tokens**. Its temporary result contains counts and the model IDs it recognized. NyxOS only saves the configuration you accept. Source sessions stay where they are, separate from the NyxOS chat list. Use **Dừng quét** (Stop scan) during a scan, or **Quay lại** (Back) to discard the suggestion.
 
-## 3. Cấu hình model
+## 3. Configure models
 
-![Bảng chọn AI, model và Effort cho từng agent](docs/images/setup.png)
+![Table for choosing the AI, model and effort for each agent](docs/images/setup.png)
 
-*Để trống ID model để dùng mặc định của CLI.*
+*Leave the model ID empty to use the CLI default.*
 
-1. **Agent** — Tích các vai trò cần dùng. Ở lần đầu, NyxOS giữ Trực tiếp, `lead`, `deputy-lead`, `cross-reviewer` và `playtest-qa` để hỗ trợ điều phối và quy trình duyệt mã. Có thể bật lại vai trò khác ở **Ctrl+J → Kho agent → Bật lại**.
-2. **AI** — Chọn CLI, API hoặc adapter đã bật cho từng dòng. Với API, chọn ID model chat. Effort do máy chủ quyết định.
-3. **ID model** — Để trống để dùng cấu hình mặc định của CLI. Để cố định một model, nhập ID tài khoản hỗ trợ hoặc bấm tên ở cột **Từng dùng**. Cột này gợi ý model thường gặp trong mẫu phù hợp, dựa trên ID dạng `gpt-…` hoặc `claude-…`. Quyền truy cập có thể đã đổi.
-4. **Effort** — Bắt đầu với **Mặc định**. Chọn mức cụ thể khi CLI và model hỗ trợ. Nếu CLI báo sai model hoặc mức suy luận, xóa ID, đặt lại **Mặc định** và thử bằng phiên mới.
-5. Muốn dùng cùng cấu hình cho nhiều agent, sửa **Trực tiếp**, tích các dòng đích rồi bấm **Dùng cấu hình Trực tiếp cho các dòng đã chọn**. Kiểm tra các dòng và chọn **Áp dụng cho phiên mới**.
+1. **Agent:** tick the roles you need. On first launch NyxOS keeps Direct, `lead`, `deputy-lead`, `cross-reviewer` and `playtest-qa` to support coordination and code review. You can turn other roles back on under **Ctrl+J → Kho agent → Bật lại** (Agent library → Turn back on).
+2. **AI:** choose an enabled CLI, API or adapter for each row. For an API, choose a chat model ID. The server decides the effort.
+3. **ID model** (Model ID): leave it empty for the CLI default. To fix a model, enter an ID your account supports or click a name under **Từng dùng** (Used before). That column suggests models that appear often in matching samples, based on IDs such as `gpt-…` or `claude-…`. Your access may have changed since then.
+4. **Effort:** start with **Mặc định** (Default). Choose a level if the CLI and model support it. If the CLI rejects the model or effort, clear the ID, return to **Mặc định** and try a new session.
+5. To use one configuration for several agents, edit **Trực tiếp** (Direct), tick the target rows and click **Dùng cấu hình Trực tiếp cho các dòng đã chọn** (Use the Direct configuration for selected rows). Check the rows, then choose **Áp dụng cho phiên mới**.
 
-Ví dụ, khi chỉ có Claude Code, giữ CLI Claude cho mọi dòng và để mặc định ID cùng Effort. Khi dùng cả hai, bạn có thể để Trực tiếp và `backend-dev` chạy Codex, chọn Claude cho `cross-reviewer`, rồi đặt riêng model cho từng dòng nếu cần.
+For example, if you only have Claude Code, keep Claude on every row with the default ID and effort. If you have both CLIs, you could run Direct and `backend-dev` on Codex and `cross-reviewer` on Claude, then set individual models where needed.
 
-## 4. Kiểm tra và điều chỉnh
+## 4. Test and adjust
 
-Nhấn **Ctrl+Shift+O**, chọn agent và thư mục thử, kiểm tra nhà cung cấp cùng model rồi gửi một yêu cầu ngắn. Bước gửi sử dụng tài khoản và hạn mức thật. Xem nhật ký trong **Hoạt động**.
+Press **Ctrl+Shift+O**, choose an agent and a test folder, check the provider and model, then send a short request. This uses your real account and limits. The log is under **Hoạt động** (Activity).
 
-- **Đội ngũ AI → Sửa** điều chỉnh model, mức suy luận và quyền của một vai trò cho phiên mới. Nút **Làm mới model** lấy danh sách từ Codex. Với Claude, có thể nhập ID hoặc dùng mặc định CLI.
-- **Ctrl+J → Kết nối AI** thêm nhà cung cấp qua API hoặc adapter. Chọn kết nối trong **Phiên mới** hoặc khi sửa vai trò chuyên môn. Phần quét tự động hiện hỗ trợ hai định dạng lịch sử ở bảng trên. [Hướng dẫn adapter](docs/USAGE.md#kết-nối-thêm-ai)
-- Windows lưu hồ sơ tại `%LOCALAPPDATA%\NyxOS`, macOS tại `~/Library/Application Support/NyxOS`. Linux lưu tại `$XDG_DATA_HOME/nyxos-rust`, mặc định là `~/.local/share/nyxos-rust`. Bản build trực tiếp từ cây mã cũ có hồ sơ `data/` tiếp tục dùng hồ sơ đó. Đặt `NYX_DATA_DIR` thành đường dẫn tuyệt đối tới thư mục trống để thử từ đầu. Biến này chỉ đổi kho dữ liệu NyxOS. Các nguồn quét do `CODEX_HOME` và `CLAUDE_CONFIG_DIR` quyết định.
+- **Đội ngũ AI → Sửa** (AI team → Edit) changes a role's model, effort and permissions for new sessions. **Làm mới model** (Refresh models) gets the list from Codex. For Claude, enter an ID or use the CLI default.
+- **Ctrl+J → Kết nối AI** adds a provider through an API or adapter. Select it under **Phiên mới** or when editing a specialist role. The automatic scan supports the two history formats in the table above. [Adapter guide](docs/USAGE.md#connect-more-ai)
+- **Your profile** is stored in `%LOCALAPPDATA%\NyxOS` on Windows and `~/Library/Application Support/NyxOS` on macOS. On Linux it is in `$XDG_DATA_HOME/nyxos-rust`, or `~/.local/share/nyxos-rust` by default. A build run from an older source tree that has a `data/` profile keeps using it.
+- **To start from scratch,** set `NYX_DATA_DIR` to the absolute path of an empty folder. This only moves NyxOS data. `CODEX_HOME` and `CLAUDE_CONFIG_DIR` still decide the scan sources.

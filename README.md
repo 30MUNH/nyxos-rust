@@ -4,84 +4,123 @@
 </h1>
 
 <p align="center">
-  Theo dõi các agent trong văn phòng 3D, trò chuyện và duyệt thay đổi trong cùng một ứng dụng desktop.
+  Watch your coding agents in a 3D office, chat with them and review their changes in one desktop app.
 </p>
 
 <p align="center">
-  <a href="SETUP.md"><strong>Cài đặt và chọn model</strong></a> ·
-  <a href="docs/USAGE.md">Hướng dẫn sử dụng</a> ·
-  <a href="docs/README.en.md">English quick start</a> ·
+  <a href="https://github.com/30MUNH/nyxos-rust/actions/workflows/ci.yml"><img src="https://github.com/30MUNH/nyxos-rust/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+</p>
+
+<p align="center">
+  <a href="SETUP.md"><strong>Setup and models</strong></a> ·
+  <a href="docs/USAGE.md">User guide</a> ·
+  <a href="docs/BENCHMARKS.md">Benchmarks</a> ·
   <a href="LICENSE">MIT</a>
 </p>
 
-![Văn phòng NyxOS với một agent backend đang chạy kiểm thử và danh sách phiên mẫu](docs/images/office.png)
+![The NyxOS office with a backend agent running tests and a list of sample sessions](docs/images/office.png)
 
-## Cài bản desktop
+NyxOS works with Codex CLI, Claude Code, OpenAI-compatible chat servers and your own adapters. It is written in Rust with egui and OpenGL. **The interface is in Vietnamese.** These docs give each label as it appears on screen, followed by its English meaning.
 
-| Nền tảng | Gói thử nghiệm | Tệp mở |
+## Install the desktop build
+
+| Platform | Test package | Open |
 | --- | --- | --- |
 | Windows x64 | `NyxOS-windows-x64.zip` | `nyxos-rust.exe` |
-| macOS Intel và Apple Silicon | `NyxOS-macos-universal.zip` | `NyxOS.app` |
+| macOS, Intel and Apple Silicon | `NyxOS-macos-universal.zip` | `NyxOS.app` |
 | Linux x64 | `NyxOS-linux-x64.tar.gz` | `./nyxos-rust` |
 
-Có thể tạo gói trên từng hệ điều hành hoặc chạy workflow **Desktop packages** trong GitHub Actions. Mỗi gói kèm hướng dẫn, adapter mẫu và giấy phép. Bản macOS dùng chữ ký ad-hoc để thử nghiệm. [Mở ứng dụng và kết nối AI](docs/START.md) · [Tạo gói](.github/CONTRIBUTING.md#đóng-gói-desktop)
+Look for packages under [Releases](https://github.com/30MUNH/nyxos-rust/releases), or build one on the target system. Each package includes a guide, a sample adapter and the licenses. The macOS build has an ad-hoc signature, so Gatekeeper may block it. [Open the app and connect an AI](docs/START.md) · [Build a package](.github/CONTRIBUTING.md#desktop-packages)
 
-## Chạy từ mã nguồn
+## Run from source
 
-Cần OpenGL 3.3, Git, trình liên kết C và Rust stable hỗ trợ edition 2024. Chuẩn bị `curl` cho kết nối API hoặc đăng nhập CLI bạn chọn. Sau khi tải và giải nén mã nguồn, mở terminal trong thư mục chứa `Cargo.toml` và chạy
+You need OpenGL 3.3, Git, a C linker and stable Rust with edition 2024 support. API connections also need `curl`. CLI connections need a CLI that is already signed in.
 
 ```bash
+git clone https://github.com/30MUNH/nyxos-rust.git
+cd nyxos-rust
 cargo run --release --locked --bin nyxos-rust
 ```
 
-Lần đầu, bấm **Dùng đội mặc định** nếu đã có Codex CLI hoặc Claude Code. Chọn **Dùng model khác** để kết nối API, **Quét và xem gợi ý** hoặc **Tự thiết lập** để chỉnh từng vai trò. Bấm **Ctrl+Shift+O** để mở phiên, chọn thư mục dự án và agent. Chọn **Trực tiếp** để chat với model đã chọn. Với Codex hoặc Claude Code, dùng **lead** để điều phối nhiều agent. [Thêm NyxOS vào menu Linux](SETUP.md#thêm-vào-menu-ứng-dụng)
+On first launch, click **Dùng đội mặc định** (Use the default team) if you have Codex CLI or Claude Code. For an API, choose **Dùng model khác** (Use another model). Then press **Ctrl+Shift+O**, pick a project folder and choose **Trực tiếp** (Direct) to chat with one model, or **lead** to coordinate several agents through Codex or Claude Code. [Full setup](SETUP.md)
 
-## Chọn công cụ
+## Benchmarks: NyxOS and the CLI on its own
 
-| Công cụ | Cấu hình |
+Each task ran 8 times per side on Windows 11 with the same CLI, model and effort. All 96 turns returned the correct answer. Values are medians. The difference is the median of the paired runs, so it can differ from subtracting the two columns.
+
+### Time per turn
+
+| CLI | Task | CLI directly | Through NyxOS | Paired difference |
+| --- | --- | ---: | ---: | ---: |
+| Codex | First turn, read a file | 10.70 s | 10.29 s | −0.45 s |
+| Codex | Follow-up | 4.81 s | **2.87 s** | **−1.86 s** |
+| Codex | Run a command | 9.64 s | 9.58 s | −0.33 s |
+| Claude Code | First turn, read a file | 5.29 s | 5.19 s | −0.02 s |
+| Claude Code | Follow-up | **3.70 s** | 3.96 s | **+0.37 s** |
+| Claude Code | Run a command | 6.25 s | 6.14 s | −0.10 s |
+
+### Tokens, memory and CPU
+
+| CLI | Measurement | CLI directly | Through NyxOS |
+| --- | --- | ---: | ---: |
+| Codex | Net tokens, first turn | 13,513 | 7,174 |
+| Codex | Net tokens, follow-up | **48** | 10,927 |
+| Codex | Peak memory, process tree | 587 MiB | 611 MiB |
+| Codex | CPU time, two turns | 9.6 s | 7.1 s |
+| Claude Code | Net tokens, first turn | 29,922 | 29,992 |
+| Claude Code | Net tokens, follow-up | 10,212 | 10,245 |
+| Claude Code | Peak memory, process tree | 788 MiB | 778 MiB |
+| Claude Code | CPU time, two turns | 8.5 s | 8.4 s |
+
+Net tokens are input minus cached input, plus output. The NyxOS side ran without its window. The window's own memory is in the next table.
+
+### The app itself
+
+| Measurement | Result |
+| --- | ---: |
+| Time NyxOS adds per turn, p50 / p95 | 51 ms / 55 ms |
+| Start, draw the 3D office and exit | 444 ms |
+| Memory when idle | 64–83 MiB |
+| CPU when idle | Below what Windows can measure |
+| Windows executable / zip | 13.0 MB / 5.9 MB |
+
+- **Codex follow-ups are faster** because NyxOS keeps `codex app-server` running, while `codex exec` starts again each time. They also used far more uncached tokens in this test.
+- **Claude Code follow-ups are slightly slower** through NyxOS.
+- **The other differences are within normal variation** from the network and the model.
+
+This was one Windows machine and three short tasks. The comparison used `codex exec` and `claude -p`, not the interactive terminal apps. [Method, ranges, limits and raw data](docs/BENCHMARKS.md)
+
+## Choose your tools
+
+| Tool | Setup |
 | --- | --- |
-| Codex CLI | Dùng mặc định của CLI, tải danh sách model hoặc nhập ID. |
-| Claude Code | Dùng mặc định của CLI hoặc nhập ID model theo tài khoản. |
-| Ollama và LM Studio | Bật máy chủ, chọn **Dùng model khác** rồi **Lấy danh sách model**. |
-| Gemini, OpenRouter và API tương thích OpenAI | Chọn mẫu hoặc nhập URL gốc, tên biến môi trường chứa khóa và ID model chat. [Hướng dẫn API](SETUP.md#dùng-model-khác) |
-| Chương trình AI tùy chỉnh | Thêm adapter qua **Ctrl+J → Kết nối AI**. [Giao thức và ví dụ Rust](docs/USAGE.md#kết-nối-thêm-ai) |
+| Codex CLI | Use the CLI default, load the model list or enter an ID. |
+| Claude Code | Use the CLI default or enter a model ID your account supports. |
+| Ollama and LM Studio | Start the server, choose **Dùng model khác** (Use another model), then **Lấy danh sách model** (Get model list). |
+| Gemini, OpenRouter and other OpenAI-compatible APIs | Pick a template or enter the base URL, the name of the environment variable holding the key, and a chat model ID. [API guide](SETUP.md#use-another-model) |
+| Your own AI program | Add an adapter under **Ctrl+J → Kết nối AI** (AI connections). [Protocol and Rust example](docs/USAGE.md#connect-more-ai) |
 
-Mỗi vai trò có thể dùng một nhà cung cấp riêng. Model API nhận văn bản và trả lời trong chat. Việc đọc dự án, chạy công cụ và chỉnh tệp cần CLI hoặc adapter có chức năng tương ứng. Bước quét chỉ chạy khi bạn chọn, phân tích mẫu lịch sử trên máy và bỏ qua phiên đã mất thư mục. Bước này dùng 0 token AI. Khi giao việc, nhà cung cấp sử dụng tài khoản và hạn mức của bạn. [Phạm vi đọc dữ liệu](SETUP.md#cách-nyxos-gợi-ý)
+Each role can use a different provider. API models only receive and return text. Reading a project, running tools and editing files need a CLI or an adapter that supports them. Work you send uses your own provider account and limits.
 
-## Làm việc cùng agent
+## Work with agents
 
-| Bạn muốn làm gì? | Thao tác |
+| Goal | How |
 | --- | --- |
-| Xem agent đang làm gì | Bấm bong bóng trong văn phòng để mở các bước và nhật ký. |
-| Theo dõi chat cạnh văn phòng | Bấm **Chia đôi**, kéo đường phân cách, rồi chọn **Đóng chat** khi xong. [Xem ảnh](docs/images/split.png) |
-| Đọc và trích mã | Bấm đường dẫn trong chat hoặc **Ctrl+P** để mở tệp, xem diff, chọn dòng rồi thêm vào nháp. [Thao tác với mã](docs/USAGE.md#đọc-mã-cạnh-hội-thoại) |
-| Theo dõi sử dụng AI | **Ctrl+J → Hạn mức & chi phí** hiển thị quota, credit, ngân sách và chi phí mỗi lượt đạt theo agent hoặc dự án. [Nguồn số liệu](docs/USAGE.md#hạn-mức-và-chi-phí) |
-| Giao việc song song | Mở **Ctrl+J → Quy trình**, đặt quan hệ phụ thuộc và duyệt thay đổi trong Git worktree. [Tạo quy trình](docs/USAGE.md#quy-trình-nhiều-agent) |
-| Tiếp tục sau gián đoạn | Mở **Ctrl+J → Khôi phục**, xem lại bản nháp và tệp trước khi gửi. |
+| See what an agent is doing | Click its bubble in the office to open the steps and log. |
+| Keep chat beside the office | Click **Chia đôi** (Split) and drag the divider. [Screenshot](docs/images/split.png) |
+| Read and quote code | Click a path in chat or press **Ctrl+P**, then select lines and add them to your draft. [Code viewer](docs/USAGE.md#read-code-beside-the-chat) |
+| Track AI usage | **Ctrl+J → Hạn mức & chi phí** (Limits and costs) shows quota, credit, budgets and cost per successful turn. [Where the numbers come from](docs/USAGE.md#limits-and-costs) |
+| Run work in parallel | **Ctrl+J → Quy trình** (Workflows) sets dependencies and keeps changes in Git worktrees for review. [Create a workflow](docs/USAGE.md#multi-agent-workflows) |
+| Continue after an interruption | **Ctrl+J → Khôi phục** (Recover) lets you check drafts and files before sending again. |
 
-## Số đo
+## Status
 
-So với gọi thẳng cùng CLI, cùng model trên Windows 11, 8 vòng mỗi bài, giá trị là trung vị
+Version 0.1.0 is experimental and developed mainly on Linux. On Windows, the built-in terminal does not work yet. [Platform support and known issues](docs/START.md#platform-support-and-known-issues) · [Changelog](CHANGELOG.md)
 
-| Bài đo | CLI trực tiếp | Qua NyxOS |
-| --- | --- | --- |
-| Codex · lượt đầu, đọc tệp | 10,7 giây | 10,3 giây |
-| Codex · câu nối tiếp | 4,8 giây | 2,9 giây |
-| Claude Code · lượt đầu, đọc tệp | 5,3 giây | 5,2 giây |
-| Claude Code · câu nối tiếp | 3,7 giây | 4,0 giây |
+## Contributing
 
-Phần xử lý riêng của NyxOS thêm khoảng 51 ms mỗi lượt. Khi để yên, ứng dụng dùng 64–83 MiB RAM và CPU dưới mức đo được. Câu nối tiếp trên Codex nhanh hơn nhưng dùng nhiều token ngoài cache hơn. [Phương pháp, giới hạn và dữ liệu thô](docs/BENCHMARKS.md)
+Report bugs and suggest ideas under [Issues](https://github.com/30MUNH/nyxos-rust/issues). Report security problems privately. [Contributing and tests](.github/CONTRIBUTING.md) · [Security policy](.github/SECURITY.md)
 
-## Trạng thái
+## License
 
-Phiên bản 0.1.0 đang thử nghiệm, phát triển chính trên Linux. Trên Windows, terminal trong ứng dụng chưa dùng được. [Mức hỗ trợ và lỗi đã biết](docs/START.md#mức-hỗ-trợ-và-lỗi-đã-biết) · [Nhật ký thay đổi](CHANGELOG.md)
-
-## Đóng góp
-
-Gửi lỗi hoặc ý tưởng trong tab **Issues**. Với vấn đề bảo mật, hãy dùng kênh báo cáo riêng. [Hướng dẫn đóng góp và kiểm thử](.github/CONTRIBUTING.md) · [Báo cáo bảo mật](.github/SECURITY.md)
-
-## Giấy phép
-
-NyxOS Rust được phát hành theo giấy phép MIT, bao gồm mã nguồn, tài liệu và [logo NyxOS](assets/nyxos.png). [Xem giấy phép MIT](LICENSE)
-
-Phông chữ Geist và DejaVu Sans có điều khoản riêng. [Geist](assets/Geist-OFL.txt) · [DejaVu Sans](assets/DejaVu-LICENSE)
+NyxOS Rust is released under the [MIT License](LICENSE), including the source, the docs and the [NyxOS logo](assets/nyxos.png). The bundled fonts have their own terms: [Geist](assets/Geist-OFL.txt) and [DejaVu Sans](assets/DejaVu-LICENSE).

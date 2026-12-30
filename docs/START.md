@@ -1,73 +1,75 @@
 # NyxOS Rust
 
-## Mở ứng dụng
+The interface is in Vietnamese. This guide gives each label as it appears on screen, followed by its English meaning.
 
-Giải nén toàn bộ gói vào một thư mục riêng. Bản desktop cần OpenGL 3.3. Cài Git để dùng diff và worktree.
+## Open the app
 
-| Hệ điều hành | Cách mở | Thư mục dữ liệu mặc định |
+Extract the whole package into its own folder. The desktop app needs OpenGL 3.3. Install Git to use diffs and worktrees.
+
+| Operating system | How to open it | Default data folder |
 | --- | --- | --- |
-| Windows 10 x64 từ 1809 hoặc Windows 11 x64 | Mở `nyxos-rust.exe`. Giữ thư mục `examples` bên cạnh tệp chạy. | `%LOCALAPPDATA%\NyxOS` |
-| macOS 12 trở lên, Intel hoặc Apple Silicon | Kéo `NyxOS.app` vào Applications. Bản thử có chữ ký ad-hoc. Gatekeeper có thể chặn bản tải về. | `~/Library/Application Support/NyxOS` |
-| Linux x86-64, X11 hoặc Wayland | Chạy `./nyxos-rust` trong thư mục đã giải nén. | `$XDG_DATA_HOME/nyxos-rust` hoặc `~/.local/share/nyxos-rust` |
+| Windows 10 x64 (1809 or later) or Windows 11 x64 | Open `nyxos-rust.exe`. Keep the `examples` folder beside it. | `%LOCALAPPDATA%\NyxOS` |
+| macOS 12 or later, Intel or Apple Silicon | Drag `NyxOS.app` to Applications. The test build has an ad-hoc signature, so Gatekeeper may block a downloaded copy. | `~/Library/Application Support/NyxOS` |
+| Linux x86-64, X11 or Wayland | Run `./nyxos-rust` in the extracted folder. | `$XDG_DATA_HOME/nyxos-rust` or `~/.local/share/nyxos-rust` |
 
-## Kết nối AI
+## Connect an AI
 
-### Chat qua API
+### Chat through an API
 
-1. Chuẩn bị `curl` và máy chủ tương thích OpenAI Chat Completions. Chọn **Dùng model khác** ngay lần đầu. Có thể bắt đầu chỉ với API.
-2. Bật máy chủ Ollama hoặc LM Studio và chọn mẫu tương ứng. Với Gemini, OpenRouter hoặc **Tùy chỉnh**, kiểm tra URL gốc, chẳng hạn `https://example.org/v1`. Dùng HTTPS cho máy chủ từ xa.
-3. Nếu cần khóa, đặt biến môi trường như `NYX_API_KEY` trước khi mở ứng dụng, rồi nhập **tên biến** vào NyxOS. Để trống nếu máy chủ cho phép. Nếu mở từ terminal, chạy ứng dụng từ cùng terminal đã đặt biến.
-4. Bấm **Lấy danh sách model** hoặc nhập trực tiếp ID model chat, chọn **Dùng model này → Áp dụng cho phiên mới**. Bấm **Ctrl+Shift+O** và chọn **Trực tiếp** để bắt đầu.
-5. Để thêm hoặc tải lại model sau này, vào **Ctrl+J → Kết nối AI**. Chọn API theo phiên hoặc theo agent trong **Đội ngũ AI**.
+1. Have `curl` and a server compatible with OpenAI Chat Completions ready. Choose **Dùng model khác** (Use another model) on first launch. An API alone is enough to start.
+2. Start your Ollama or LM Studio server and choose the matching template. For Gemini, OpenRouter or **Tùy chỉnh** (Custom), check the base URL, such as `https://example.org/v1`. Use HTTPS for remote servers.
+3. If you need a key, set an environment variable such as `NYX_API_KEY` before opening the app, then enter the **variable name** in NyxOS. Leave it empty if the server allows that. If you use a terminal, open the app from the terminal where you set the variable.
+4. Click **Lấy danh sách model** (Get model list) or type a chat model ID, then choose **Dùng model này → Áp dụng cho phiên mới** (Use this model → Apply to new sessions). Press **Ctrl+Shift+O** and choose **Trực tiếp** (Direct) to begin.
+5. To add or reload models later, open **Ctrl+J → Kết nối AI** (AI connections). Choose an API per session, or per agent under **Đội ngũ AI** (AI team).
 
-Danh sách model và tin nhắn đi đến máy chủ đã chọn, kèm khóa nếu đã đặt. Chat API gửi chỉ dẫn agent, tin nhắn và tối đa bốn lượt gần nhất của phiên. Với tác vụ cần đọc dự án, sửa tệp hoặc chạy lệnh, chọn CLI hoặc adapter có quyền phù hợp.
+Model list requests and messages go to the server you chose, with the key if you set one. API chat sends the agent's instructions, your message and up to four recent exchanges from the session. For work that reads a project, edits files or runs commands, choose a CLI or an adapter with suitable permissions.
 
-### Dùng CLI hoặc adapter
+### Use a CLI or adapter
 
-1. Cài và đăng nhập Codex CLI hoặc Claude Code trên cùng hệ điều hành với NyxOS. Kiểm tra bằng `codex --version` hoặc `claude --version`. Trên Windows, dùng CLI Windows gốc. CLI cài riêng trong WSL có môi trường và lịch sử riêng.
-2. Mở NyxOS và chọn **Dùng đội mặc định** để bắt đầu, **Tự thiết lập** để chọn model cho từng agent hoặc **Quét và xem gợi ý** để phân tích lịch sử cục bộ. Bạn có thể xem lại danh sách trước khi lưu.
-3. Bấm **Ctrl+Shift+O** (phím Control trên Mac). Chọn thư mục dự án và agent **Trực tiếp**, sau đó gửi lệnh. Mỗi lần gửi dùng tài khoản của CLI đã chọn.
-4. Mở **Ctrl+J → Kết nối AI** để thêm adapter tin cậy. Mẫu `nyx_local` đi kèm cần `curl` và máy chủ tương thích tại `127.0.0.1:11434`.
+1. Install Codex CLI or Claude Code on the same operating system as NyxOS and sign in. Check it with `codex --version` or `claude --version`. On Windows, use a native Windows CLI. A CLI inside WSL has its own environment and history.
+2. Open NyxOS and choose **Dùng đội mặc định** (Use the default team) to start. Choose **Tự thiết lập** (Set up manually) to pick a model for each agent, or **Quét và xem gợi ý** (Scan and see suggestions) to analyze local history. You can review the list before saving.
+3. Press **Ctrl+Shift+O** (the Control key on a Mac). Choose a project folder and the **Trực tiếp** (Direct) agent, then send a request. Each request uses the account of the CLI you selected.
+4. Open **Ctrl+J → Kết nối AI** to add an adapter you trust. The included `nyx_local` sample needs `curl` and a compatible server at `127.0.0.1:11434`.
 
-Nếu thiếu CLI, đặt `NYX_CODEX_BIN` hoặc `NYX_CLAUDE_BIN` thành đường dẫn tuyệt đối đến tệp chạy rồi mở lại NyxOS. Trên Windows, trỏ tới tệp `.exe`. Trên Mac, có thể chạy trực tiếp `/Applications/NyxOS.app/Contents/MacOS/NyxOS` từ terminal có các biến này.
+If a CLI is not found, set `NYX_CODEX_BIN` or `NYX_CLAUDE_BIN` to the absolute path of the executable and reopen NyxOS. On Windows, point to the `.exe`. On a Mac, you can run `/Applications/NyxOS.app/Contents/MacOS/NyxOS` from a terminal that has these variables.
 
-## Khi phiên yêu cầu xác thực
+## When a session needs authentication
 
-Mở chat hoặc **Ctrl+J → Cần xử lý** để xem tên dịch vụ và nguyên nhân. Hàng chờ của phiên bị lỗi sẽ tạm dừng, kể cả sau khi mở lại ứng dụng.
+Open the chat or **Ctrl+J → Cần xử lý** (Needs attention) to see the service and the cause. The queue of the affected session pauses, and stays paused after you reopen the app.
 
-- Nếu CLI yêu cầu đăng nhập lại, chạy `codex login` hoặc `claude auth login` trong terminal của tài khoản đang dùng NyxOS.
-- Với HTTP 401 hoặc khóa hết hạn, kiểm tra biến môi trường được nêu trong chat. Sau khi thay khóa, mở lại NyxOS từ môi trường đã cập nhật. Nếu sai tên biến, chọn **Kết nối AI → Sửa biến khóa** và nhập tên như `NYX_API_KEY`. Giá trị khóa nằm ngoài ứng dụng.
-- Với HTTP 403, kiểm tra quyền truy cập model, dự án hoặc tổ chức.
+- If the CLI asks you to sign in again, run `codex login` or `claude auth login` in a terminal under the account that runs NyxOS.
+- For HTTP 401 or an expired key, check the environment variable named in the chat. After replacing the key, reopen NyxOS from the updated environment. If the variable name is wrong, choose **Kết nối AI → Sửa biến khóa** (AI connections → Edit key variable) and enter a name such as `NYX_API_KEY`. The key itself stays outside the app.
+- For HTTP 403, check your access to the model, project or organization.
 
-Chọn **Thử lại** để gửi lại lệnh trước các tin đang chờ. **Bỏ lượt** giữ các tin sau ở trạng thái tạm dừng đến khi bạn chọn **Tiếp tục hàng chờ**.
+**Thử lại** (Retry) sends the request again before the waiting messages. **Bỏ lượt** (Skip turn) keeps later messages paused until you choose **Tiếp tục hàng chờ** (Resume queue).
 
-## Đọc mã và xem chi phí
+## Read code and check costs
 
-- Nhấp đường dẫn như `src/main.rs:10` hoặc bấm **Ctrl+P** để mở tệp cạnh chat. Nhấp phải để mở trong IDE. Mở từng dòng **Read**, **Edit**, **Run**, **Search** để xem đầu ra.
-- **Ctrl+F** tìm trong mã, **Ctrl+G** đến dòng. Bấm số dòng rồi giữ **Shift** và bấm dòng cuối. **Thêm … vào chat** chèn đoạn chọn vào nháp. **Diff** mở thay đổi Git. **Đóng bảng** thu khung bên.
-- **Ctrl+J → Hạn mức & chi phí** hiển thị dữ liệu CLI và API cung cấp. Nhấn **Làm mới** để truy vấn Codex, Claude hoặc key OpenRouter. Tỷ lệ **Ngữ cảnh** dưới tin nhắn thuộc về phiên.
-- Đặt ngân sách USD theo ngày hoặc tháng, 0 để tắt. Cảnh báo tính cả các lượt có giá ước tính. Nhập đơn giá theo model để quy đổi token khi API thiếu giá. Xem cột **Có giá** trước khi so sánh hiệu quả.
+- Click a path such as `src/main.rs:10`, or press **Ctrl+P**, to open a file beside the chat. Right-click to open it in your IDE. Expand a **Read**, **Edit**, **Run** or **Search** row to see its output.
+- **Ctrl+F** searches the code and **Ctrl+G** goes to a line. Click a line number, hold **Shift** and click the last line. **Thêm … vào chat** (Add … to chat) puts the selection in your draft. **Diff** opens Git changes. **Đóng bảng** (Close panel) closes the side panel.
+- **Ctrl+J → Hạn mức & chi phí** (Limits and costs) shows data from your CLIs and APIs. Click **Làm mới** (Refresh) to query Codex, Claude or an OpenRouter key. The **Ngữ cảnh** (Context) percentage under a message belongs to that session.
+- Set a daily or monthly budget in USD, or 0 to turn it off. Alerts include turns with estimated prices. Enter prices per model to convert tokens when an API reports no cost. Check the **Có giá** (Priced) column before comparing efficiency.
 
-## Tùy chọn theo hệ điều hành
+## Options by operating system
 
-- Terminal dùng PowerShell qua ConPTY trên Windows và Bash trên macOS hoặc Linux. Kết nối từ xa cần OpenSSH.
-- Khi tác vụ hoàn tất ở nền, Windows báo qua biểu tượng trên thanh tác vụ, macOS dùng `osascript` và Linux dùng `notify-send`.
-- Nếu vừa cài CLI, bấm **Kiểm tra lại** trên màn hình thiết lập đội.
-- Hồ sơ agent riêng dùng quyền sở hữu Unix trên Linux và macOS. Trên Windows, dùng các agent thông thường và adapter tại **Kết nối AI**.
-- Đặt `NYX_DATA_DIR` tới một thư mục trống có đường dẫn tuyệt đối để dùng hồ sơ NyxOS riêng. Thư mục cài đặt có thể thay thế khi nâng cấp. Hãy thoát ứng dụng và sao lưu thư mục dữ liệu trước khi thay phiên bản.
+- The terminal uses PowerShell through ConPTY on Windows, and Bash on macOS and Linux. Remote connections need OpenSSH.
+- When background work finishes, Windows signals through the taskbar icon, macOS uses `osascript` and Linux uses `notify-send`.
+- If you just installed a CLI, click **Kiểm tra lại** (Check again) on the team setup screen.
+- Private agent profiles rely on Unix ownership on Linux and macOS. On Windows, use the regular agents and the adapters under **Kết nối AI**.
+- Set `NYX_DATA_DIR` to the absolute path of an empty folder for a separate NyxOS profile. An upgrade can replace the install folder. Close the app and back up the data folder before changing versions.
 
-## Mức hỗ trợ và lỗi đã biết
+## Platform support and known issues
 
-| Nền tảng | Đã kiểm tra |
+| Platform | What has been checked |
 | --- | --- |
-| Linux x64 | Nền tảng phát triển chính. Workflow CI kiểm tra định dạng, Clippy, toàn bộ bài kiểm thử và WebGL. |
-| Windows 11 x64 | Bộ kiểm thử tự động, tạo gói và thao tác trên cửa sổ thật với Codex CLI. |
-| macOS | Có quy trình tạo gói. Chưa có kết quả thử trên máy thật được công bố. |
+| Linux x64 | Main development platform. The CI workflow is set up to check formatting, Clippy, all tests and WebGL. |
+| Windows 11 x64 | Automated tests, packaging, and use of the real window with Codex CLI. |
+| macOS | A packaging workflow exists. No results from a real machine have been published. |
 
-Các lỗi còn lại trên Windows
+Remaining problems on Windows:
 
-- **Terminal trong ứng dụng chưa dùng được.** PowerShell mở ra nhưng dừng trước dấu nhắc. Dùng Windows Terminal bên ngoài.
-- **Mở IDE** báo thiếu chương trình nếu VS Code chỉ có lệnh `code.cmd`.
-- Quy trình có lệnh kiểm thử bắt buộc chưa nhận ra kết quả khi Codex chạy lệnh qua PowerShell.
-- Gợi ý tệp ở thư mục ngoài Git có thể liệt kê cả `node_modules` và thư mục ẩn nằm sâu bên trong.
-- Khi cửa sổ đang thu nhỏ, lệnh **Đóng** từ thanh tác vụ chưa có tác dụng. Mở lại cửa sổ rồi đóng.
+- **The built-in terminal does not work yet.** PowerShell opens but stops before its prompt. Use Windows Terminal instead.
+- **Mở IDE** (Open IDE) reports a missing program if VS Code is only available as `code.cmd`.
+- Workflows with a required test command do not recognize the result when Codex runs the command through PowerShell.
+- File suggestions in a folder outside Git may include `node_modules` and deeply nested hidden folders.
+- **Close** from the taskbar has no effect while the window is minimized. Restore the window first.

@@ -1,51 +1,50 @@
-name: "Báo lỗi / Bug report"
-description: "Mô tả lỗi và cách tái hiện. Report a reproducible problem."
+name: "Bug report"
+description: "Report a reproducible problem."
 body:
   - type: markdown
     attributes:
       value: |
-        Dùng dữ liệu mẫu. Với lỗi bảo mật, xem Security.
-        Use synthetic data. Report security issues privately through Security.
+        Use synthetic data. Report security issues privately through the Security tab.
   - type: input
     id: version
     attributes:
-      label: "Phiên bản hoặc commit / Version or commit"
+      label: "Version or commit"
     validations:
       required: true
   - type: input
     id: environment
     attributes:
-      label: "Môi trường / Environment"
+      label: "Environment"
       description: "OS version, CPU architecture, GPU, CLI version and display server if applicable."
     validations:
       required: true
   - type: dropdown
     id: area
     attributes:
-      label: "Thành phần / Component"
+      label: "Component"
       options:
-        - "Cài đặt và thiết lập / Setup"
-        - "Văn phòng 3D / 3D office"
-        - "Phiên và hội thoại / Sessions and chat"
-        - "Agent, CLI, adapter"
-        - "Quy trình và Git / Workflows and Git"
-        - "Khác / Other"
+        - "Setup"
+        - "3D office"
+        - "Sessions and chat"
+        - "Agent, CLI or adapter"
+        - "Workflows and Git"
+        - "Other"
     validations:
       required: true
   - type: textarea
     id: reproduce
     attributes:
-      label: "Cách tái hiện / Steps to reproduce"
+      label: "Steps to reproduce"
     validations:
       required: true
   - type: textarea
     id: outcome
     attributes:
-      label: "Kết quả mong đợi và thực tế / Expected and actual behavior"
+      label: "Expected and actual behavior"
     validations:
       required: true
   - type: textarea
     id: evidence
     attributes:
-      label: "Ảnh hoặc thông báo lỗi đã ẩn dữ liệu riêng / Redacted evidence"
-      description: "Loại bỏ token, tên dự án, đường dẫn và lịch sử chat. Remove tokens, private names, paths and transcripts."
+      label: "Redacted screenshots or error messages"
+      description: "Remove tokens, private names, paths and transcripts."
