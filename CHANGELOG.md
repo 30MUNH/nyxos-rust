@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Workflows recognize the required test when Codex runs it through PowerShell, and when the command contains quotes.
+
 ## 0.1.1
 
 - The built-in terminal works on Windows. PowerShell no longer stops before its first prompt, Ctrl+C stops the running command, and `cls` or **Clear screen** clears the output.

@@ -1086,18 +1086,9 @@ impl Engine {
                 Event::Check(cmd, ok) => {
                     if !t.required_test.is_empty() {
                         let expected = &t.required_test;
-                        let wrapped = [
-                            "/bin/bash -lc ",
-                            "/bin/sh -c ",
-                            "bash -lc ",
-                            "/bin/zsh -lc ",
-                        ]
-                        .iter()
-                        .any(|prefix| {
-                            cmd.strip_prefix(prefix)
-                                .is_some_and(|arg| arg == format!("'{expected}'"))
-                        });
-                        if cmd == *expected || wrapped {
+                        if cmd == *expected
+                            || protocol::script(&cmd).is_some_and(|s| s == *expected)
+                        {
                             t.checks.insert(expected.clone(), ok);
                         }
                     }
