@@ -115,6 +115,20 @@ pub fn tool(name: &str) -> PathBuf {
         .unwrap_or_else(|| file.into())
 }
 
+/// The name to type in a shell for an installed command, including npm wrappers.
+pub fn script(name: &str) -> Option<String> {
+    // PowerShell blocks `.ps1` wrappers by default, so name the `.cmd` one.
+    let names = if cfg!(windows) {
+        vec![format!("{name}.exe"), format!("{name}.cmd")]
+    } else {
+        vec![name.to_owned()]
+    };
+    let dirs = search_dirs();
+    names
+        .into_iter()
+        .find(|file| dirs.iter().any(|dir| dir.join(file).is_file()))
+}
+
 pub fn command(name: &str) -> Command {
     let mut cmd = Command::new(tool(name));
     configure(&mut cmd);

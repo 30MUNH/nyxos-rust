@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     mobile::Mobile,
-    terminal::{SHELL, Terminal, forge},
+    terminal::{SHELL, Terminal, agents, forge},
 };
 use std::time::Duration;
 
@@ -26,6 +26,8 @@ impl Tool {
 pub(super) struct Panels {
     pub tool: Option<Tool>,
     shells: HashMap<u64, Terminal>,
+    pub keys: Vec<egui::Event>,
+    agents: Option<Vec<(&'static str, String)>>,
     remote: String,
     slots: [Option<u64>; 4],
     count: usize,
@@ -86,6 +88,9 @@ impl Desktop {
         }
         for shell in self.panels.shells.values_mut() {
             shell.drain();
+        }
+        if self.panels.tool != Some(Tool::Shell) {
+            self.panels.keys.clear();
         }
     }
     pub(super) fn tool_picker(&mut self, ui: &mut egui::Ui) {
@@ -279,37 +284,20 @@ impl Desktop {
                     error = shell.send(vec![3]).err();
                 }
                 if ui.button(t!("Clear screen", "Xóa màn hình")).clicked() {
-                    shell.clear();
+                    error = shell.send(vec![12]).err();
                 }
                 close = ui.button(t!("End", "Kết thúc")).clicked();
+                if exited {
+                    ui.colored_label(GOLD, t!("Exited", "Đã thoát"));
+                }
             });
-            egui::ScrollArea::both()
-                .stick_to_bottom(true)
-                .max_height((ui.available_height() - 58.).max(80.))
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    ui.monospace(&shell.screen);
-                });
-            if exited {
-                ui.colored_label(GOLD, t!("Exited", "Đã thoát"));
-            } else {
-                ui.horizontal(|ui| {
-                    let input = ui.add(
-                        egui::TextEdit::singleline(&mut shell.line)
-                            .desired_width((ui.available_width() - 65.).max(100.))
-                            .hint_text(t!("Enter a command", "Nhập lệnh")),
-                    );
-                    if ui.button(t!("Run", "Chạy")).clicked()
-                        || input.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter))
-                    {
-                        error = shell.send_line().err();
-                        if error.is_none() {
-                            shell.line.clear();
-                        }
-                        input.request_focus();
-                    }
-                });
-            }
+            ui.small(t!(
+                "Click the terminal to type. Ctrl+Shift+C copies the selected text.",
+                "Bấm vào terminal để gõ. Ctrl+Shift+C sao chép phần đã chọn."
+            ));
+            let keys = std::mem::take(&mut p.keys);
+            let shown = shell::show(ui, shell, if exited { vec![] } else { keys });
+            error = error.or(shown.err());
             if close {
                 p.shells.remove(&id);
             }
@@ -319,7 +307,24 @@ impl Desktop {
         } else {
             ui.label(session.cwd.display().to_string());
             ui.small(t!("The shell runs with your user permissions. End it before closing the panel if you want its processes to stop.", "Shell chạy bằng quyền người dùng. Kết thúc shell trước khi đóng bảng nếu muốn dừng tiến trình."));
-            let local = ui.button(tf!("Open {SHELL}", "Mở {SHELL}")).clicked();
+            let mut local = ui.button(tf!("Open {SHELL}", "Mở {SHELL}")).clicked();
+            let mut agent = None;
+            let found = p.agents.get_or_insert_with(agents);
+            if !found.is_empty() {
+                ui.add_space(8.);
+                ui.label(t!(
+                    "Or start an agent CLI found on this machine:",
+                    "Hoặc mở CLI agent có trên máy này:"
+                ));
+                ui.horizontal_wrapped(|ui| {
+                    for (label, command) in found.iter() {
+                        if ui.button(*label).on_hover_text(command).clicked() {
+                            agent = Some(command.clone());
+                            local = true;
+                        }
+                    }
+                });
+            }
             ui.separator();
             ui.add(
                 egui::TextEdit::singleline(&mut p.remote)
@@ -334,7 +339,12 @@ impl Desktop {
             if local || remote {
                 match Terminal::start(&session.cwd, if local { "" } else { &p.remote }, ui.ctx()) {
                     Ok(shell) => {
+                        if let Some(command) = agent {
+                            let _ = shell.send(format!("{command}\r").into_bytes());
+                        }
+                        p.agents = None;
                         p.shells.insert(id, shell);
+                        shell::focus(ui);
                     }
                     Err(e) => self.error(e),
                 }
@@ -430,7 +440,7 @@ mod tests {
         desktop.select(id);
         desktop.panels.tool = Some(Tool::Shell);
         let frame = |desktop: &mut Desktop, events| -> Vec<(String, egui::Pos2)> {
-            let input = egui::RawInput {
+            let mut input = egui::RawInput {
                 screen_rect: Some(egui::Rect::from_min_size(
                     egui::Pos2::ZERO,
                     egui::vec2(1150., 720.),
@@ -438,6 +448,7 @@ mod tests {
                 events,
                 ..Default::default()
             };
+            shell::capture(&ctx, &mut input, &mut desktop.panels.keys);
             let output = ctx.run(input, |ctx| {
                 desktop.tool_panel(ctx);
                 egui::CentralPanel::default().show(ctx, |ui| desktop.conversation(ui));
@@ -466,7 +477,7 @@ mod tests {
             }
         };
         click(&mut desktop, &tf!("Open {SHELL}", "Mở {SHELL}"));
-        click(&mut desktop, t!("Enter a command", "Nhập lệnh"));
+        frame(&mut desktop, vec![]);
         frame(&mut desktop, vec![egui::Event::Text("echo typed".into())]);
         let enter = egui::Event::Key {
             key: Key::Enter,
@@ -477,7 +488,8 @@ mod tests {
         };
         frame(&mut desktop, vec![enter]);
         let now = Instant::now();
-        while !desktop.panels.shells[&id].screen.contains("\ntyped") {
+        let shown = |desktop: &mut Desktop| desktop.panels.shells.get_mut(&id).unwrap().text();
+        while !shown(&mut desktop).contains("\ntyped") {
             assert!(now.elapsed() < Duration::from_secs(20), "no output");
             std::thread::sleep(Duration::from_millis(20));
             frame(&mut desktop, vec![]);

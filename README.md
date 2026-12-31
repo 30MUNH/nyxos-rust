@@ -108,6 +108,8 @@ Each role can use a different provider. API models only receive and return text.
 | --- | --- |
 | See what an agent is doing | Click its bubble in the office to open the steps and log. |
 | Keep chat beside the office | Click **Split** and drag the divider. [Screenshot](docs/images/split.png) |
+| Ship with proof | In the diff panel, **Commit and pull request** runs your test on the reviewed code, commits only that diff and adds the result to the pull request. [How it works](docs/USAGE.md#commit-and-pull-request) |
+| Run any other agent CLI | **Layout → Chat + Terminal** opens a full terminal and lists the agent CLIs it finds. |
 | Read and quote code | Click a path in chat or press **Ctrl+P**, then select lines and add them to your draft. [Code viewer](docs/USAGE.md#read-code-beside-the-chat) |
 | Track AI usage | **Ctrl+J → Limits and costs** shows quota, credit, budgets and cost per successful turn. [Where the numbers come from](docs/USAGE.md#limits-and-costs) |
 | Run work in parallel | **Ctrl+J → Workflows** sets dependencies and keeps changes in Git worktrees for review. [Create a workflow](docs/USAGE.md#multi-agent-workflows) |

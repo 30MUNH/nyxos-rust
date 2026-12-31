@@ -111,9 +111,18 @@ The adapter writes each JSON event on its own stdout line. Send `ready` within 9
 - On failure, send `{"type":"error","code":"429","message":"Rate limited"}` and finish. You can add `reset_at` as Unix seconds or milliseconds.
 - The adapter is responsible for linking history through `thread`. V1 can continue sessions that the adapter itself created.
 
+## Commit and pull request
+
+1. Open **Layout → Chat + Diff**, click **Load Git diff** and review the files. Then open **Commit and pull request**.
+2. Enter a test command and click **Run test**. NyxOS runs it itself in the session folder with your user permissions, for up to 10 minutes. If the test changes files, the result does not count.
+3. Check the title and branch, then click **Commit**. NyxOS commits exactly the diff you reviewed. It leaves out new `.env*`, `.pem` and `.key` files, refuses the default branch, and stops if the files changed after your review. Git hooks do not run.
+4. **Push and open pull request** uploads the branch with your own Git sign-in. For GitHub and GitLab it then opens the new pull request page with the title and description filled in. Nothing is submitted until you confirm there.
+
+The description lists the test result for that code, the number of turns and the AI cost. Turn the cost off under **Evidence added to the pull request**. A test the agent ran is not counted here, only the one NyxOS ran.
+
 ## Terminal, Git and phone
 
-**Ctrl+J → Git and remote** opens PowerShell on Windows, Bash on Linux and macOS, or SSH beside the chat. SSH uses your system configuration. The target must already be a known host that accepts a batch-mode sign-in. Click **End** to stop the shell. The GitHub PR, Actions, GitLab MR and Pipelines buttons read up to 15 items on request through a signed-in `gh` or `glab`.
+**Ctrl+J → Git and remote** opens PowerShell on Windows, Bash on Linux and macOS, or SSH beside the chat. It runs full-screen programs, so an agent CLI without an adapter works there too. NyxOS shows a button for each one it finds, and does not track its cost or status. Click the terminal to type. While it has focus, it receives every key except **F11** and **Ctrl+Shift** combinations. **Ctrl+Shift+C** copies the selected text. SSH uses your system configuration. The target must already be a known host that accepts a batch-mode sign-in. Click **End** to stop the shell. The GitHub PR, Actions, GitLab MR and Pipelines buttons read up to 15 items on request through a signed-in `gh` or `glab`.
 
 **Turn on status view on localhost** creates a read-only page on `127.0.0.1` with a random path. On your phone, create an SSH tunnel with the command shown, replacing `user@host` with the address of the machine running NyxOS, then open the URL from the panel. The page shows the ID, state and number of waiting messages for up to 40 sessions. Click **Stop sharing** when finished.
 

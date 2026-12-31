@@ -36,16 +36,43 @@ const SSH_ARGS: [&str; 8] = [
     "--",
 ];
 
-// Line-oriented PTY. User commands never enter an AI conversation.
+/// Answers questions that programs ask the terminal.
+#[derive(Default)]
+struct Replies(Vec<u8>);
+impl vt100::Callbacks for Replies {
+    fn unhandled_csi(
+        &mut self,
+        screen: &mut vt100::Screen,
+        first: Option<u8>,
+        _: Option<u8>,
+        params: &[&[u16]],
+        kind: char,
+    ) {
+        match (kind, first, params.first().and_then(|p| p.first())) {
+            ('n', None, Some(5)) => self.0.extend(b"\x1b[0n"),
+            // ConPTY holds all output until it knows where the cursor is.
+            ('n', None, Some(6)) => {
+                let (row, col) = screen.cursor_position();
+                self.0
+                    .extend(format!("\x1b[{};{}R", row + 1, col + 1).bytes());
+            }
+            ('c', None, _) => self.0.extend(b"\x1b[?6c"),
+            _ => {}
+        }
+    }
+}
+
+// User commands never enter an AI conversation.
 pub struct Terminal {
     child: Child,
     #[cfg(windows)]
-    _console: Box<dyn portable_pty::MasterPty + Send>,
+    console: Box<dyn portable_pty::MasterPty + Send>,
+    #[cfg(unix)]
+    console: File,
     input: SyncSender<Vec<u8>>,
     output: Receiver<Vec<u8>>,
-    parser: vt100::Parser,
-    pub screen: String,
-    pub line: String,
+    parser: vt100::Parser<Replies>,
+    size: (u16, u16),
     pub target: String,
 }
 impl Terminal {
@@ -76,7 +103,7 @@ impl Terminal {
                     "-NoProfile",
                     "-NoExit",
                     "-Command",
-                    "Remove-Module PSReadLine -ErrorAction SilentlyContinue",
+                    "Set-PSReadLineOption -HistorySaveStyle SaveNothing -ErrorAction SilentlyContinue",
                 ]);
                 cmd
             } else {
@@ -86,21 +113,18 @@ impl Terminal {
                 cmd
             };
             cmd.cwd(cwd);
-            cmd.env("TERM", "dumb");
-            cmd.env("NO_COLOR", "1");
+            cmd.env("TERM", "xterm-256color");
+            cmd.env("COLORTERM", "truecolor");
             let reader = pair.master.try_clone_reader()?;
-            let mut writer = pair.master.take_writer()?;
+            let writer = pair.master.take_writer()?;
             // Children inherit "ignore Ctrl+C", which some launchers turn on.
             // SAFETY: no handler is passed. This only resets that flag.
             unsafe { windows_sys::Win32::System::Console::SetConsoleCtrlHandler(None, 0) };
             let child = pair.slave.spawn_command(cmd)?;
-            // portable-pty asks ConPTY to inherit the cursor. ConPTY then holds
-            // all output until the terminal reports where its cursor is.
-            writer.write_all(b"\x1b[1;1R")?;
             (child, reader, writer, pair.master)
         };
         #[cfg(unix)]
-        let (child, mut reader, master) = {
+        let (child, mut reader, master, console) = {
             let mut command = if target.is_empty() {
                 let mut cmd = Command::new("/bin/bash");
                 cmd.args(["--noprofile", "--norc", "-i"])
@@ -143,8 +167,8 @@ impl Terminal {
             let reader = master.try_clone()?;
             command
                 .current_dir(cwd)
-                .env("TERM", "dumb")
-                .env("NO_COLOR", "1")
+                .env("TERM", "xterm-256color")
+                .env("COLORTERM", "truecolor")
                 .stdin(slave.try_clone()?)
                 .stdout(slave.try_clone()?)
                 .stderr(slave);
@@ -158,7 +182,8 @@ impl Terminal {
                 });
             }
             crate::platform::configure(&mut command);
-            (command.spawn()?, reader, master)
+            let console = master.try_clone()?;
+            (command.spawn()?, reader, master, console)
         };
         let (writer, input) = mpsc::sync_channel::<Vec<u8>>(8);
         let (sender, output) = mpsc::sync_channel(32);
@@ -183,19 +208,13 @@ impl Terminal {
         });
         Ok(Self {
             child,
-            #[cfg(windows)]
-            _console: console,
+            console,
             input: writer,
             output,
-            parser: blank(),
-            screen: String::new(),
-            line: String::new(),
+            parser: blank((ROWS, COLS)),
+            size: (ROWS, COLS),
             target: target.into(),
         })
-    }
-    pub fn send_line(&self) -> Result<()> {
-        let enter = if cfg!(windows) { '\r' } else { '\n' };
-        self.send(format!("{}{enter}", self.line).into_bytes())
     }
     pub fn send(&self, bytes: Vec<u8>) -> Result<()> {
         ensure!(
@@ -207,6 +226,7 @@ impl Terminal {
             "Terminal bận hoặc đã đóng"
         ))
     }
+    /// Returns true once the shell has exited.
     pub fn drain(&mut self) -> bool {
         let mut buf = Vec::new();
         for data in self.output.try_iter().take(32) {
@@ -217,49 +237,183 @@ impl Terminal {
         }
         self.child.try_wait().ok().flatten().is_some()
     }
-    /// Keeps the prompt and the cursor, which ConPTY addresses by row.
-    pub fn clear(&mut self) {
-        let screen = self.parser.screen();
-        let (row, col) = screen.cursor_position();
-        let line = screen.rows(0, COLS).nth(row.into()).unwrap_or_default();
-        self.parser = blank();
-        let (row, col) = (row + 1, col + 1);
-        self.show(format!("\x1b[{row};1H{line}\x1b[{row};{col}H").as_bytes());
-    }
     fn show(&mut self, bytes: &[u8]) {
         // `cls` and `clear` also erase the history. vt100 keeps it.
         const ERASE: &[u8] = b"\x1b[3J";
-        let bytes = match bytes.windows(ERASE.len()).rposition(|w| w == ERASE) {
-            Some(at) => {
-                self.parser = blank();
-                &bytes[at + ERASE.len()..]
-            }
-            None => bytes,
-        };
         self.parser.process(bytes);
-        self.screen = text(&mut self.parser);
+        if bytes.windows(ERASE.len()).any(|w| w == ERASE) {
+            self.parser.screen_mut().clear_scrollback();
+        }
+        let replies = std::mem::take(&mut self.parser.callbacks_mut().0);
+        if !replies.is_empty() {
+            let _ = self.send(replies);
+        }
+    }
+    pub fn resize(&mut self, rows: u16, cols: u16) {
+        let size = (rows.clamp(4, 200), cols.clamp(20, 400));
+        if size == self.size {
+            return;
+        }
+        #[cfg(windows)]
+        let done = self
+            .console
+            .resize(portable_pty::PtySize {
+                rows: size.0,
+                cols: size.1,
+                ..Default::default()
+            })
+            .is_ok();
+        #[cfg(unix)]
+        let done = {
+            use std::os::fd::AsRawFd;
+            let window = libc::winsize {
+                ws_row: size.0,
+                ws_col: size.1,
+                ws_xpixel: 0,
+                ws_ypixel: 0,
+            };
+            // SAFETY: the descriptor is open and winsize outlives the call.
+            unsafe { libc::ioctl(self.console.as_raw_fd(), libc::TIOCSWINSZ as _, &window) == 0 }
+        };
+        if done {
+            self.size = size;
+            self.parser
+                .screen_mut()
+                .set_size(nonzero(size.0), nonzero(size.1));
+        }
+    }
+    pub fn screen(&self) -> &vt100::Screen {
+        self.parser.screen()
+    }
+    /// Moves through the history. Full-screen programs get arrow keys instead.
+    pub fn scroll(&mut self, lines: i32) -> Result<()> {
+        let screen = self.parser.screen_mut();
+        if screen.alternate_screen() {
+            let key: &[u8] = match (lines > 0, screen.application_cursor()) {
+                (true, true) => b"\x1bOA",
+                (true, false) => b"\x1b[A",
+                (false, true) => b"\x1bOB",
+                (false, false) => b"\x1b[B",
+            };
+            return self.send(key.repeat(lines.unsigned_abs().min(20) as usize));
+        }
+        let at = screen.scrollback().saturating_add_signed(lines as isize);
+        screen.set_scrollback(at);
+        Ok(())
+    }
+    pub fn follow(&mut self) {
+        self.parser.screen_mut().set_scrollback(0);
+    }
+    /// History and visible rows without the empty lines around them.
+    pub fn text(&mut self) -> String {
+        text(self.parser.screen_mut())
     }
 }
 
-fn blank() -> vt100::Parser {
-    let size = |n| std::num::NonZero::new(n).expect("the terminal has a size");
-    vt100::Parser::new(size(ROWS), size(COLS), HISTORY)
+/// The bytes a terminal sends for a key. Printable text arrives separately.
+pub fn encode(key: egui::Key, m: egui::Modifiers, application: bool) -> Option<Vec<u8>> {
+    use egui::Key;
+    let code = 1 + u8::from(m.shift) + 2 * u8::from(m.alt) + 4 * u8::from(m.ctrl);
+    let letter = |c: char| match (code, application) {
+        (1, true) => format!("\x1bO{c}"),
+        (1, false) => format!("\x1b[{c}"),
+        _ => format!("\x1b[1;{code}{c}"),
+    };
+    let tilde = |n: u8| match code {
+        1 => format!("\x1b[{n}~"),
+        _ => format!("\x1b[{n};{code}~"),
+    };
+    let function = |c: char| match code {
+        1 => format!("\x1bO{c}"),
+        _ => format!("\x1b[1;{code}{c}"),
+    };
+    let text = match key {
+        Key::ArrowUp => letter('A'),
+        Key::ArrowDown => letter('B'),
+        Key::ArrowRight => letter('C'),
+        Key::ArrowLeft => letter('D'),
+        Key::Home => letter('H'),
+        Key::End => letter('F'),
+        Key::Insert => tilde(2),
+        Key::Delete => tilde(3),
+        Key::PageUp => tilde(5),
+        Key::PageDown => tilde(6),
+        Key::F1 => function('P'),
+        Key::F2 => function('Q'),
+        Key::F3 => function('R'),
+        Key::F4 => function('S'),
+        Key::F5 => tilde(15),
+        Key::F6 => tilde(17),
+        Key::F7 => tilde(18),
+        Key::F8 => tilde(19),
+        Key::F9 => tilde(20),
+        Key::F10 => tilde(21),
+        Key::F12 => tilde(24),
+        Key::Escape => "\x1b".into(),
+        // Agent CLIs read Escape + Enter as a new line in the prompt.
+        Key::Enter if m.shift || m.alt => "\x1b\r".into(),
+        Key::Enter => "\r".into(),
+        Key::Tab if m.shift => "\x1b[Z".into(),
+        Key::Tab => "\t".into(),
+        Key::Backspace if m.ctrl => "\x17".into(),
+        Key::Backspace if m.alt => "\x1b\x7f".into(),
+        Key::Backspace => "\x7f".into(),
+        Key::Space if m.ctrl => "\0".into(),
+        Key::OpenBracket if m.ctrl => "\x1b".into(),
+        Key::Backslash if m.ctrl => "\x1c".into(),
+        Key::CloseBracket if m.ctrl => "\x1d".into(),
+        // Ctrl + Alt is AltGr on many keyboards and produces text.
+        _ if m.ctrl && !m.alt => match key.name().as_bytes() {
+            [c @ b'A'..=b'Z'] => char::from(c & 0x1f).into(),
+            _ => return None,
+        },
+        _ => return None,
+    };
+    Some(text.into_bytes())
 }
 
-/// History and visible rows without the empty lines around them.
-fn text(parser: &mut vt100::Parser) -> String {
-    let screen = parser.screen_mut();
-    screen.set_scrollback(usize::MAX);
-    let mut left = screen.scrollback();
+/// Agent CLIs that run directly in the terminal, without an adapter.
+pub fn agents() -> Vec<(&'static str, String)> {
+    [
+        ("Codex", "codex"),
+        ("Claude Code", "claude"),
+        ("Gemini", "gemini"),
+        ("OpenCode", "opencode"),
+        ("Cursor", "cursor-agent"),
+        ("Copilot", "copilot"),
+        ("Grok", "grok"),
+        ("Qwen Code", "qwen"),
+        ("Goose", "goose"),
+        ("Aider", "aider"),
+        ("Amp", "amp"),
+        ("Crush", "crush"),
+    ]
+    .into_iter()
+    .filter_map(|(label, name)| Some((label, crate::platform::script(name)?)))
+    .collect()
+}
+
+fn nonzero(n: u16) -> std::num::NonZero<u16> {
+    std::num::NonZero::new(n).expect("the terminal has a size")
+}
+fn blank((rows, cols): (u16, u16)) -> vt100::Parser<Replies> {
+    vt100::Parser::new_with_callbacks(nonzero(rows), nonzero(cols), HISTORY, Replies::default())
+}
+
+fn text(screen: &mut vt100::Screen) -> String {
+    let (rows, cols) = screen.size();
+    let at = screen.scrollback();
+    let mut left = screen.scrollback_len();
     let mut lines: Vec<String> = Vec::new();
     while left > 0 {
         screen.set_scrollback(left);
-        let take = left.min(ROWS.into());
-        lines.extend(screen.rows(0, COLS).take(take));
+        let take = left.min(rows.get().into());
+        lines.extend(screen.rows(0, cols.get()).take(take));
         left -= take;
     }
     screen.set_scrollback(0);
-    lines.extend(screen.rows(0, COLS));
+    lines.extend(screen.rows(0, cols.get()));
+    screen.set_scrollback(at);
     lines.join("\n").trim_matches('\n').into()
 }
 impl Drop for Terminal {
@@ -310,18 +464,41 @@ mod tests {
 
     #[test]
     fn history_and_cursor_addressing_become_plain_text() {
-        let mut parser = blank();
+        let mut parser = blank((ROWS, COLS));
         for n in 1..=100 {
             parser.process(format!("{n}\r\n").as_bytes());
         }
         let all: Vec<_> = (1..=100).map(|n| n.to_string()).collect();
-        assert_eq!(text(&mut parser), all.join("\n"));
+        assert_eq!(text(parser.screen_mut()), all.join("\n"));
 
-        let mut parser = blank();
+        let mut parser = blank((ROWS, COLS));
         parser.process(
             b"\x1b[?25l\x1b[31ma\x1b[m\x1b[3;1HMode\x1b[41X\r\nPS>\x1b[1C\x1b]0;title\x07x",
         );
-        assert_eq!(text(&mut parser), "a\n\nMode\nPS> x");
+        assert_eq!(text(parser.screen_mut()), "a\n\nMode\nPS> x");
+        parser.process(b"\x1b[6n\x1b[c");
+        assert_eq!(parser.callbacks().0, b"\x1b[4;6R\x1b[?6c");
+    }
+
+    #[test]
+    fn keys_become_terminal_sequences() {
+        use egui::{Key, Modifiers as M};
+        for (key, modifiers, application, bytes) in [
+            (Key::ArrowUp, M::NONE, false, "\x1b[A"),
+            (Key::ArrowUp, M::NONE, true, "\x1bOA"),
+            (Key::ArrowLeft, M::CTRL, true, "\x1b[1;5D"),
+            (Key::Delete, M::NONE, false, "\x1b[3~"),
+            (Key::C, M::CTRL, false, "\x03"),
+            (Key::Enter, M::NONE, false, "\r"),
+            (Key::Enter, M::SHIFT, false, "\x1b\r"),
+            (Key::Tab, M::SHIFT, false, "\x1b[Z"),
+        ] {
+            let sent = encode(key, modifiers, application);
+            assert_eq!(sent.as_deref(), Some(bytes.as_bytes()), "{key:?}");
+        }
+        // Typed text comes as its own event.
+        assert_eq!(encode(Key::A, M::NONE, false), None);
+        assert_eq!(encode(Key::Q, M::CTRL | M::ALT, false), None);
     }
 
     #[cfg(windows)]
@@ -333,14 +510,11 @@ mod tests {
             let now = std::time::Instant::now();
             loop {
                 let exited = shell.drain();
-                if done(shell.screen.trim_end()) {
+                let text = shell.text();
+                if done(text.trim_end()) {
                     return;
                 }
-                assert!(
-                    !exited && now.elapsed() < Duration::from_secs(30),
-                    "{}",
-                    shell.screen
-                );
+                assert!(!exited && now.elapsed() < Duration::from_secs(30), "{text}");
                 std::thread::sleep(Duration::from_millis(20));
             }
         };
@@ -351,12 +525,9 @@ mod tests {
         wait(&mut shell, &|s| s.contains("TTL="));
         shell.send(vec![3])?;
         wait(&mut shell, &|s| s.ends_with('>'));
-        shell.clear();
-        assert_eq!(shell.screen.lines().count(), 1);
-        shell.send(b"echo again\r".to_vec())?;
-        wait(&mut shell, &|s| {
-            s.starts_with("PS ") && s.contains("> echo again\nagain\nPS ")
-        });
+        shell.resize(24, 120);
+        shell.send(b"[Console]::WindowWidth\r".to_vec())?;
+        wait(&mut shell, &|s| s.contains("\n120\nPS "));
         shell.send(b"cls\r".to_vec())?;
         wait(&mut shell, &|s| s.lines().count() == 1 && s.ends_with('>'));
         shell.send(b"exit\r".to_vec())?;
