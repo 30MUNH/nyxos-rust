@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Agents that speak the Agent Client Protocol join chats, the 3D office, teams and workflows, with approvals in NyxOS. **AI connections** offers a one-click entry for each of 23 known CLIs it finds, such as Gemini, Copilot, Cursor, OpenCode, Grok, Qwen Code and Goose. You can add others by hand.
+- The terminal recognizes 46 agent CLIs instead of 12.
 - **Commit and pull request** in the diff panel. NyxOS can run your test itself, commit exactly the diff you reviewed on a new branch, push it and open a prefilled GitHub or GitLab page. The description says whether the test passed on that code.
 - The terminal runs full-screen programs such as `vim`, with colors, history and direct typing. It also starts agent CLIs found on your machine, such as Claude Code, Codex and Copilot, without an adapter.
 - Workflows recognize the required test when Codex runs it through PowerShell, and when the command contains quotes.

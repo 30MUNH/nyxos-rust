@@ -18,6 +18,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod acp;
 mod api_chat;
 mod claude;
 mod plugin;
@@ -115,6 +116,7 @@ impl Request {
             return claude::response(request_id, result);
         }
         match self.method.as_str() {
+            "session/request_permission" => acp::decision(p, ok),
             "execCommandApproval" | "applyPatchApproval" => {
                 json!({"decision":if ok{"approved"}else{"denied"}})
             }
@@ -145,6 +147,8 @@ pub enum Event {
     Bound(String),
     Worktree(PathBuf, crate::model::Worktree),
     Diff(String),
+    /// Models that the agent offers, starting with its default.
+    Models(Vec<String>),
     Steered(Result<(), String>),
     Agent(String, Activity),
     Revision(String),

@@ -115,8 +115,8 @@ pub fn tool(name: &str) -> PathBuf {
         .unwrap_or_else(|| file.into())
 }
 
-/// The name to type in a shell for an installed command, including npm wrappers.
-pub fn script(name: &str) -> Option<String> {
+/// The full path of an installed command, including npm wrappers.
+pub fn script(name: &str) -> Option<PathBuf> {
     // PowerShell blocks `.ps1` wrappers by default, so name the `.cmd` one.
     let names = if cfg!(windows) {
         vec![format!("{name}.exe"), format!("{name}.cmd")]
@@ -125,8 +125,8 @@ pub fn script(name: &str) -> Option<String> {
     };
     let dirs = search_dirs();
     names
-        .into_iter()
-        .find(|file| dirs.iter().any(|dir| dir.join(file).is_file()))
+        .iter()
+        .find_map(|file| dirs.iter().map(|dir| dir.join(file)).find(|p| p.is_file()))
 }
 
 pub fn command(name: &str) -> Command {

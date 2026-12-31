@@ -78,6 +78,24 @@ Each request contains the role's instructions, the current message and up to fou
 
 This connection supports text only. Paste the passage you want analyzed into your message. Use a suitable CLI or adapter to read folders, attach files, run tools or run tests.
 
+### Agent Client Protocol
+
+Many agent CLIs speak the [Agent Client Protocol](https://agentclientprotocol.com) (ACP). NyxOS runs them like its built-in agents: in chats, the 3D office, teams and workflows, with approvals in the app.
+
+1. Install the CLI and sign in with its own command in a terminal.
+2. Open **Ctrl+J → AI connections → Agents on this machine** and click **Add**. NyxOS does not start the CLI until you send a message.
+3. Choose it under **New session** or **AI team**. The model list fills in after the first message.
+
+NyxOS looks for Gemini, Copilot, Cursor, OpenCode, Grok, Qwen Code, Goose, Kimi, Droid, Kilo Code, Kiro, Cline, Auggie, Junie, Devin, Mistral Vibe, Qoder, CodeBuddy, Autohand, Hermes, Bob, Stakpak and Poolside. The start commands come from the public ACP registry and each vendor's package. The protocol is covered by an automated test with a simulated agent. The individual CLIs have not been tried one by one, so [report](https://github.com/30MUNH/nyxos-rust/issues) any that fails.
+
+For another ACP program, use **Add another program**, turn on **Uses the Agent Client Protocol** and enter its start arguments.
+
+- **Permissions.** The agent runs with your account's permissions and decides when to ask. NyxOS shows each request and answers with "allow once" when the agent offers it. There is no sandbox around the agent.
+- **Read-only roles.** NyxOS selects the agent's plan or read-only mode when it has one, and rejects requests to edit files or run commands. It cannot block an action that the agent performs without asking.
+- **Required tests.** A test counts only when the agent reports its exit code. Otherwise the step stays **Not verified**. **Commit and pull request** can run the test itself.
+- **Cost.** NyxOS shows context use and the price when the agent reports them. It does not count tokens for these agents.
+- **History.** A conversation continues after a restart if the agent can reopen it. If it cannot, NyxOS says so in the chat.
+
 ### Local adapters
 
 Under **Ctrl+J → AI connections**, each adapter has its own ID, the absolute path of an executable and a comma-separated list of models. IDs are 1–32 characters from `a–z`, `0–9`, `_` and `-`. The names `codex`, `claude`, `lead` and `deputy-lead` are reserved. Choose **Add and turn on**. Then select the AI under **New session**, or assign it to a role under **AI team** to use it in workflows. You can turn each adapter off under **AI connections**.
@@ -122,7 +140,7 @@ The description lists the test result for that code, the number of turns and the
 
 ## Terminal, Git and phone
 
-**Ctrl+J → Git and remote** opens PowerShell on Windows, Bash on Linux and macOS, or SSH beside the chat. It runs full-screen programs, so an agent CLI without an adapter works there too. NyxOS shows a button for each one it finds, and does not track its cost or status. Click the terminal to type. While it has focus, it receives every key except **F11** and **Ctrl+Shift** combinations. **Ctrl+Shift+C** copies the selected text. SSH uses your system configuration. The target must already be a known host that accepts a batch-mode sign-in. Click **End** to stop the shell. The GitHub PR, Actions, GitLab MR and Pipelines buttons read up to 15 items on request through a signed-in `gh` or `glab`.
+**Ctrl+J → Git and remote** opens PowerShell on Windows, Bash on Linux and macOS, or SSH beside the chat. It runs full-screen programs, so an agent CLI without an adapter or ACP support works there too. NyxOS shows a button for each one it finds, and does not track its cost or status. Click the terminal to type. While it has focus, it receives every key except **F11** and **Ctrl+Shift** combinations. **Ctrl+Shift+C** copies the selected text. SSH uses your system configuration. The target must already be a known host that accepts a batch-mode sign-in. Click **End** to stop the shell. The GitHub PR, Actions, GitLab MR and Pipelines buttons read up to 15 items on request through a signed-in `gh` or `glab`.
 
 **Turn on status view on localhost** creates a read-only page on `127.0.0.1` with a random path. On your phone, create an SSH tunnel with the command shown, replacing `user@host` with the address of the machine running NyxOS, then open the URL from the panel. The page shows the ID, state and number of waiting messages for up to 40 sessions. Click **Stop sharing** when finished.
 

@@ -29,7 +29,7 @@ Model list requests and messages go to the server you chose, with the key if you
 1. Install Codex CLI or Claude Code on the same operating system as NyxOS and sign in. Check it with `codex --version` or `claude --version`. On Windows, use a native Windows CLI. A CLI inside WSL has its own environment and history.
 2. Open NyxOS and choose **Use the default team** to start. Choose **Set up manually** to pick a model for each agent, or **Scan and see suggestions** to analyze local history. You can review the list before saving.
 3. Press **Ctrl+Shift+O** (the Control key on a Mac). Choose a project folder and the **Direct** agent, then send a request. Each request uses the account of the CLI you selected.
-4. Open **Ctrl+J → AI connections** to add an adapter you trust. The included `nyx_local` sample needs `curl` and a compatible server at `127.0.0.1:11434`.
+4. Open **Ctrl+J → AI connections** to add another agent CLI found on this machine, such as Gemini or Copilot, or an adapter you trust. The included `nyx_local` sample needs `curl` and a compatible server at `127.0.0.1:11434`.
 
 If a CLI is not found, set `NYX_CODEX_BIN` or `NYX_CLAUDE_BIN` to the absolute path of the executable and reopen NyxOS. On Windows, point to the `.exe`. On a Mac, you can run `/Applications/NyxOS.app/Contents/MacOS/NyxOS` from a terminal that has these variables.
 

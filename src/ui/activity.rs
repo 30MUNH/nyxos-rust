@@ -12,6 +12,10 @@ pub(super) struct Hub {
     path: String,
     models: String,
     writes: bool,
+    /// Start arguments when the program speaks ACP.
+    acp: Option<String>,
+    /// Agent CLIs on this machine. Looked up once each time the page needs them.
+    found: Option<Vec<(&'static str, Connector)>>,
     samples: HashMap<u32, String>,
     sampling: Option<Receiver<Result<HashMap<u32, String>>>>,
     last: Option<Instant>,
@@ -465,6 +469,53 @@ impl Desktop {
         ui.label("Codex   ·   Claude Code");
         ui.small(t!("Uses the CLI sign-in on this machine. Choose the AI when creating a session or editing a role.", "Dùng cấu hình đăng nhập CLI trên máy. Chọn AI khi tạo phiên hoặc chỉnh vai trò."));
         ui.add_space(12.);
+        ui.heading(t!("Agents on this machine", "Agent có trên máy này"));
+        ui.small(t!("These CLIs speak the Agent Client Protocol. Add one to use it in chats, the 3D office and workflows, with approvals in NyxOS. It uses its own sign-in and runs with your account's permissions.", "Các CLI này hỗ trợ Agent Client Protocol. Thêm vào để dùng trong chat, văn phòng 3D và quy trình, duyệt thao tác ngay trong NyxOS. Agent dùng đăng nhập riêng và chạy với quyền tài khoản máy."));
+        let found = self
+            .hub
+            .found
+            .get_or_insert_with(crate::terminal::chat_agents);
+        let mut add = None;
+        ui.horizontal_wrapped(|ui| {
+            for (label, c) in found.iter() {
+                let cfg = &self.engine.settings;
+                if cfg.connectors.iter().any(|old| old.id == c.id)
+                    || cfg.apis.iter().any(|api| api.id == c.id)
+                {
+                    ui.weak(tf!("{label} added", "Đã thêm {label}"));
+                } else if ui
+                    .button(tf!("Add {label}", "Thêm {label}"))
+                    .on_hover_text(c.executable.display().to_string())
+                    .clicked()
+                {
+                    add = Some((*label, c.clone()));
+                }
+            }
+            if found.is_empty() {
+                ui.weak(t!(
+                    "No other agent was found.",
+                    "Không tìm thấy agent nào khác."
+                ));
+            }
+        });
+        if ui.button(t!("Look again", "Tìm lại")).clicked() {
+            self.hub.found = None;
+        }
+        if let Some((label, c)) = add {
+            let mut cfg = self.engine.settings.clone();
+            cfg.connectors.push(c);
+            match self.engine.store.save_settings(&cfg) {
+                Ok(()) => {
+                    self.engine.settings = cfg;
+                    self.note(tf!(
+                        "{label} added. Choose it in New session.",
+                        "Đã thêm {label}. Chọn trong Phiên mới."
+                    ));
+                }
+                Err(e) => self.error(e),
+            }
+        }
+        ui.add_space(12.);
         ui.heading(t!("Models through an API", "Model qua API"));
         let mut changed = false;
         if let Some(task) = self.hub.refreshing.as_ref()
@@ -578,7 +629,8 @@ impl Desktop {
                         ui.colored_label(RED, t!("Adapter not found", "Không tìm thấy adapter"));
                     }
                 });
-                ui.monospace(c.executable.display().to_string());
+                let args = c.acp.as_deref().unwrap_or_default().join(" ");
+                ui.monospace(format!("{} {args}", c.executable.display()));
                 ui.small(c.models.join(" · "));
             });
         }
@@ -586,10 +638,10 @@ impl Desktop {
             self.engine.save_config()
         }
         ui.add_space(20.);
-        ui.heading(t!("Add a local adapter", "Thêm adapter cục bộ"));
+        ui.heading(t!("Add another program", "Thêm chương trình khác"));
         ui.small(t!(
-            "Choose a trusted program that supports NYX JSONL v1.",
-            "Chọn chương trình tin cậy hỗ trợ NYX JSONL v1."
+            "Choose a trusted program that supports the Agent Client Protocol or NYX JSONL v1.",
+            "Chọn chương trình tin cậy hỗ trợ Agent Client Protocol hoặc NYX JSONL v1."
         ));
         ui.small(t!("The adapter runs with your account's permissions and enforces read limits itself. Use its CLI to sign in.", "Adapter chạy với quyền tài khoản máy và tự thực thi giới hạn đọc. Dùng CLI để đăng nhập."));
         if let Some(example) = std::env::current_exe()
@@ -660,6 +712,27 @@ impl Desktop {
                     .desired_width(480.),
             );
         }
+        let mut acp = self.hub.acp.is_some();
+        if ui
+            .checkbox(
+                &mut acp,
+                t!(
+                    "Uses the Agent Client Protocol",
+                    "Dùng Agent Client Protocol"
+                ),
+            )
+            .changed()
+        {
+            self.hub.acp = acp.then(|| "acp".into());
+        }
+        if let Some(args) = &mut self.hub.acp {
+            ui.label(t!("Start arguments", "Tham số khởi động"));
+            ui.add(
+                egui::TextEdit::singleline(args)
+                    .hint_text("acp")
+                    .desired_width(480.),
+            );
+        }
         ui.checkbox(
             &mut self.hub.writes,
             t!("Allow writing roles", "Cho phép vai trò ghi"),
@@ -703,7 +776,13 @@ impl Desktop {
             .map_err(anyhow::Error::msg)?;
         let executable = PathBuf::from(self.hub.path.trim());
         anyhow::ensure!(
-            executable.is_absolute() && crate::platform::executable(&executable),
+            executable.is_absolute()
+                && (crate::platform::executable(&executable)
+                    // npm installs commands as `.cmd` files on Windows.
+                    || cfg!(windows)
+                        && self.hub.acp.is_some()
+                        && executable.extension().is_some_and(|e| e.eq_ignore_ascii_case("cmd"))
+                        && executable.is_file()),
             t!(
                 "Choose the absolute path of an executable file",
                 "Chọn đường dẫn tuyệt đối đến tệp có quyền thực thi"
@@ -744,6 +823,10 @@ impl Desktop {
             executable,
             enabled: true,
             writes: self.hub.writes,
+            acp: match &self.hub.acp {
+                Some(args) => Some(shell_words::split(args)?),
+                None => None,
+            },
         });
         self.engine.store.save_settings(&cfg)?;
         self.engine.settings = cfg;

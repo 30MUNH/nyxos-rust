@@ -372,25 +372,95 @@ pub fn encode(key: egui::Key, m: egui::Modifiers, application: bool) -> Option<V
     Some(text.into_bytes())
 }
 
-/// Agent CLIs that run directly in the terminal, without an adapter.
+/// Known agent CLIs: name, command for the terminal, and command that speaks the Agent
+/// Client Protocol (empty when the CLI has none). Taken from each vendor's package and the
+/// public ACP registry.
+const AGENTS: [(&str, &str, &str); 46] = [
+    ("Codex", "codex", ""),
+    ("Claude Code", "claude", ""),
+    ("Gemini", "gemini", "gemini --acp"),
+    ("Copilot", "copilot", "copilot --acp"),
+    ("Cursor", "cursor-agent", "cursor-agent acp"),
+    ("OpenCode", "opencode", "opencode acp"),
+    ("Grok", "grok", "grok agent stdio"),
+    ("Qwen Code", "qwen", "qwen --acp"),
+    ("Goose", "goose", "goose acp"),
+    ("Kimi", "kimi", "kimi acp"),
+    ("Droid", "droid", "droid exec --output-format acp"),
+    ("Kilo Code", "kilo", "kilo acp"),
+    ("Kiro", "kiro-cli", "kiro-cli acp"),
+    ("Cline", "cline", "cline --acp"),
+    ("Auggie", "auggie", "auggie --acp"),
+    ("Junie", "junie", "junie --acp=true"),
+    ("Devin", "devin", "devin acp"),
+    ("Mistral Vibe", "vibe", "vibe-acp"),
+    ("Qoder", "qodercli", "qodercli --acp"),
+    ("CodeBuddy", "codebuddy", "codebuddy --acp"),
+    ("Autohand", "autohand", "autohand --acp"),
+    ("Hermes", "hermes", "hermes acp"),
+    ("Bob", "bob", "bob acp"),
+    ("Stakpak", "stakpak", "stakpak acp"),
+    ("Poolside", "pool", "pool acp"),
+    ("Aider", "aider", ""),
+    ("Amp", "amp", ""),
+    ("Crush", "crush", ""),
+    ("Antigravity", "agy", ""),
+    ("Pi", "pi", ""),
+    ("Oh My Pi", "omp", ""),
+    ("Muse", "muse", ""),
+    ("MiMo Code", "mimo", ""),
+    ("MiniMax Code", "mcode", ""),
+    ("OpenClaude", "openclaude", ""),
+    ("OpenClaw", "openclaw", ""),
+    ("Codebuff", "codebuff", ""),
+    ("Freebuff", "freebuff", ""),
+    ("Command Code", "command-code", ""),
+    ("Continue", "cn", ""),
+    ("Rovo Dev", "acli rovodev run", ""),
+    ("Trae", "traecli", ""),
+    ("Prime Agent", "prime-agent", ""),
+    ("DeepSeek Harness", "dsh-tui", ""),
+    ("ZCode", "zcode", ""),
+    ("Ante", "ante", ""),
+];
+
+fn split(line: &str) -> (&str, &str) {
+    line.split_once(' ').unwrap_or((line, ""))
+}
+
+/// Agent CLIs on this machine that run directly in the terminal, without an adapter.
 pub fn agents() -> Vec<(&'static str, String)> {
-    [
-        ("Codex", "codex"),
-        ("Claude Code", "claude"),
-        ("Gemini", "gemini"),
-        ("OpenCode", "opencode"),
-        ("Cursor", "cursor-agent"),
-        ("Copilot", "copilot"),
-        ("Grok", "grok"),
-        ("Qwen Code", "qwen"),
-        ("Goose", "goose"),
-        ("Aider", "aider"),
-        ("Amp", "amp"),
-        ("Crush", "crush"),
-    ]
-    .into_iter()
-    .filter_map(|(label, name)| Some((label, crate::platform::script(name)?)))
-    .collect()
+    AGENTS
+        .into_iter()
+        .filter_map(|(label, line, _)| {
+            let (name, args) = split(line);
+            let file = crate::platform::script(name)?;
+            let file = file.file_name()?.to_string_lossy();
+            Some((label, format!("{file} {args}").trim_end().into()))
+        })
+        .collect()
+}
+
+/// Agent CLIs on this machine that can join chats, teams and workflows.
+pub fn chat_agents() -> Vec<(&'static str, crate::model::Connector)> {
+    AGENTS
+        .into_iter()
+        .filter(|(_, _, line)| !line.is_empty())
+        .filter_map(|(label, _, line)| {
+            let (name, args) = split(line);
+            Some((
+                label,
+                crate::model::Connector {
+                    id: name.to_owned().try_into().ok()?,
+                    executable: crate::platform::script(name)?,
+                    models: vec![],
+                    enabled: true,
+                    writes: true,
+                    acp: Some(args.split_whitespace().map(String::from).collect()),
+                },
+            ))
+        })
+        .collect()
 }
 
 fn nonzero(n: u16) -> std::num::NonZero<u16> {
