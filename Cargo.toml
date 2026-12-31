@@ -1,6 +1,6 @@
 [package]
 name = "nyxos-rust"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 license = "MIT"
 description = "Native desktop workspace for Codex CLI, Claude Code and custom agents with a 3D office, chat and Git worktrees."

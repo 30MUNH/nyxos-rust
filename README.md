@@ -118,7 +118,7 @@ Each role can use a different provider. API models only receive and return text.
 
 ## Status
 
-Version 0.1.1 is experimental and developed mainly on Linux. [Platform support and known issues](docs/START.md#platform-support-and-known-issues) · [Changelog](CHANGELOG.md)
+Version 0.1.2 is experimental and developed mainly on Linux. [Platform support and known issues](docs/START.md#platform-support-and-known-issues) · [Changelog](CHANGELOG.md)
 
 ## Contributing
 

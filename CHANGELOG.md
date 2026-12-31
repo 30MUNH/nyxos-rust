@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2
 
 - Agents that speak the Agent Client Protocol join chats, the 3D office, teams and workflows, with approvals in NyxOS. **AI connections** offers a one-click entry for each of 23 known CLIs it finds, such as Gemini, Copilot, Cursor, OpenCode, Grok, Qwen Code and Goose. You can add others by hand.
 - The terminal recognizes 46 agent CLIs instead of 12.
