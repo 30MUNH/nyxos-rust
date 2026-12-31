@@ -68,7 +68,6 @@ Open the chat or **Ctrl+J → Needs attention** to see the service and the cause
 
 Remaining problems on Windows:
 
-- **The built-in terminal does not work yet.** PowerShell opens but stops before its prompt. Use Windows Terminal instead.
 - **Open IDE** reports a missing program if VS Code is only available as `code.cmd`.
 - Workflows with a required test command do not recognize the result when Codex runs the command through PowerShell.
 - File suggestions in a folder outside Git may include `node_modules` and deeply nested hidden folders.

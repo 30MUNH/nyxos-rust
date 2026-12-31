@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The built-in terminal works on Windows. PowerShell no longer stops before its first prompt, Ctrl+C stops the running command, and `cls` or **Clear screen** clears the output.
+
 ## 0.1.0
 
 First public version.

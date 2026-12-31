@@ -113,7 +113,7 @@ The adapter writes each JSON event on its own stdout line. Send `ready` within 9
 
 ## Terminal, Git and phone
 
-**Ctrl+J → Git and remote** opens PowerShell on Windows, Bash on Linux and macOS, or SSH beside the chat. The Windows terminal [does not work yet](START.md#platform-support-and-known-issues). SSH uses your system configuration. The target must already be a known host that accepts a batch-mode sign-in. Click **End** to stop the shell. The GitHub PR, Actions, GitLab MR and Pipelines buttons read up to 15 items on request through a signed-in `gh` or `glab`.
+**Ctrl+J → Git and remote** opens PowerShell on Windows, Bash on Linux and macOS, or SSH beside the chat. SSH uses your system configuration. The target must already be a known host that accepts a batch-mode sign-in. Click **End** to stop the shell. The GitHub PR, Actions, GitLab MR and Pipelines buttons read up to 15 items on request through a signed-in `gh` or `glab`.
 
 **Turn on status view on localhost** creates a read-only page on `127.0.0.1` with a random path. On your phone, create an SSH tunnel with the command shown, replacing `user@host` with the address of the machine running NyxOS, then open the URL from the panel. The page shows the ID, state and number of waiting messages for up to 40 sessions. Click **Stop sharing** when finished.
 

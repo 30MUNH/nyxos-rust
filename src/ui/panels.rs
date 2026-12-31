@@ -279,7 +279,7 @@ impl Desktop {
                     error = shell.send(vec![3]).err();
                 }
                 if ui.button(t!("Clear screen", "Xóa màn hình")).clicked() {
-                    shell.screen.clear();
+                    shell.clear();
                 }
                 close = ui.button(t!("End", "Kết thúc")).clicked();
             });
@@ -413,5 +413,75 @@ impl Desktop {
                 }
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn terminal_runs_a_typed_command() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let ctx = egui::Context::default();
+        let mut engine = Engine::open(temp.path().join("data"), std::path::PathBuf::new())?;
+        let id = engine.create(None, crate::model::roster().remove(0), None)?;
+        let mut desktop = Desktop::with_engine(&ctx, engine, None)?;
+        desktop.select(id);
+        desktop.panels.tool = Some(Tool::Shell);
+        let frame = |desktop: &mut Desktop, events| -> Vec<(String, egui::Pos2)> {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1150., 720.),
+                )),
+                events,
+                ..Default::default()
+            };
+            let output = ctx.run(input, |ctx| {
+                desktop.tool_panel(ctx);
+                egui::CentralPanel::default().show(ctx, |ui| desktop.conversation(ui));
+            });
+            let text = |shape: egui::epaint::ClippedShape| match shape.shape {
+                egui::Shape::Text(t) => {
+                    Some((t.galley.text().into(), t.visual_bounding_rect().center()))
+                }
+                _ => None,
+            };
+            output.shapes.into_iter().filter_map(text).collect()
+        };
+        let click = |desktop: &mut Desktop, label: &str| {
+            frame(desktop, vec![]);
+            let shown = frame(desktop, vec![]);
+            let pos = shown.iter().find(|(t, _)| t == label);
+            let pos = pos.unwrap_or_else(|| panic!("{label} not in {shown:?}")).1;
+            for pressed in [true, false] {
+                let button = egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: Default::default(),
+                };
+                frame(desktop, vec![egui::Event::PointerMoved(pos), button]);
+            }
+        };
+        click(&mut desktop, &tf!("Open {SHELL}", "Mở {SHELL}"));
+        click(&mut desktop, t!("Enter a command", "Nhập lệnh"));
+        frame(&mut desktop, vec![egui::Event::Text("echo typed".into())]);
+        let enter = egui::Event::Key {
+            key: Key::Enter,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Default::default(),
+        };
+        frame(&mut desktop, vec![enter]);
+        let now = Instant::now();
+        while !desktop.panels.shells[&id].screen.contains("\ntyped") {
+            assert!(now.elapsed() < Duration::from_secs(20), "no output");
+            std::thread::sleep(Duration::from_millis(20));
+            frame(&mut desktop, vec![]);
+        }
+        Ok(())
     }
 }
