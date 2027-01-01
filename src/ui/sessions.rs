@@ -78,17 +78,18 @@ fn group_title(s: &Session, today: NaiveDate) -> &'static str {
     }
 }
 impl Desktop {
-    pub(super) fn sidebar(&mut self, ctx: &egui::Context) {
+    pub(super) fn sidebar(&mut self, root: &mut egui::Ui) {
+        let ctx = &root.ctx().clone();
         let max_width = if self.view == View::Split {
-            (ctx.screen_rect().width() - MIN_SPLIT).min(345.)
+            (ctx.content_rect().width() - MIN_SPLIT).min(345.)
         } else {
             345.
         };
-        egui::SidePanel::left("sessions")
-            .default_width(278.)
-            .width_range(MIN_SIDEBAR..=max_width)
+        egui::Panel::left("sessions")
+            .default_size(278.)
+            .size_range(MIN_SIDEBAR..=max_width)
             .frame(egui::Frame::NONE.fill(PANEL).inner_margin(12))
-            .show(ctx, |ui| {
+            .show(root, |ui| {
                 ui.spacing_mut().item_spacing.y = 3.;
                 window::title_bar(ui);
                 ui.horizontal(|ui| {
@@ -177,16 +178,10 @@ impl Desktop {
                             t!("Filter by provider", "Lọc theo nhà cung cấp"),
                             self.provider.is_some(),
                         );
-                        let id = ui.make_persistent_id("choose-provider");
-                        if filter.clicked() {
-                            ui.memory_mut(|m| m.toggle_popup(id));
-                        }
-                        egui::popup_below_widget(
-                            ui,
-                            id,
-                            &filter,
-                            egui::PopupCloseBehavior::CloseOnClick,
-                            |ui| {
+                        egui::Popup::from_toggle_button_response(&filter)
+                            .close_behavior(egui::PopupCloseBehavior::CloseOnClick)
+                            .layout(egui::Layout::top_down_justified(egui::Align::Min))
+                            .show(|ui| {
                                 ui.vertical(|ui| {
                                     ui.set_min_width(120.);
                                     ui.selectable_value(
@@ -216,8 +211,7 @@ impl Desktop {
                                         );
                                     }
                                 });
-                            },
-                        );
+                            });
                         if let Some(p) = self.provider {
                             ui.label(RichText::new(p.label()).size(12.).color(ACCENT));
                         }
@@ -246,7 +240,7 @@ impl Desktop {
                     let s = &self.engine.sessions[i];
                     std::cmp::Reverse((s.pinned, s.updated, s.id))
                 });
-                if ui.memory(|m| m.had_focus_last_frame("search".into()))
+                if ui.memory(|m| m.had_focus_last_frame(egui::Id::unique("search")))
                     && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter))
                     && let Some(&first) = rows.first()
                 {
@@ -355,7 +349,7 @@ impl Desktop {
     }
 
     fn search_bar(&mut self, ui: &mut egui::Ui) {
-        let focused = ui.memory(|m| m.has_focus("search".into()));
+        let focused = ui.memory(|m| m.has_focus(egui::Id::unique("search")));
         egui::Frame::NONE
             .fill(BG)
             .stroke(egui::Stroke::new(1f32, if focused { ACCENT } else { LINE }))
@@ -368,16 +362,21 @@ impl Desktop {
                     let empty = self.search.is_empty();
                     let w = ui.available_width() - if empty { 54. } else { 50. };
                     if self.search_focus {
-                        ui.memory_mut(|m| m.request_focus("search".into()));
+                        ui.memory_mut(|m| m.request_focus(egui::Id::unique("search")));
                         self.search_focus = false;
                     }
                     let edit = ui.add(
                         egui::TextEdit::singleline(&mut self.search)
-                            .id("search".into())
-                            .desired_width(w)
+                            .id(egui::Id::unique("search"))
+                            .desired_width(w + 8.)
                             .font(egui::TextStyle::Button)
-                            .hint_text(t!("Find a session…", "Tìm phiên…"))
-                            .frame(false),
+                            .hint_text(
+                                RichText::new(t!("Find a session…", "Tìm phiên…"))
+                                    .text_style(egui::TextStyle::Button),
+                            )
+                            .align(egui::Align2::LEFT_CENTER)
+                            .min_size(vec2(0., 32.))
+                            .frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(4, 2))),
                     );
 
                     if empty {
@@ -463,13 +462,13 @@ impl Desktop {
         );
         let menu = ui.make_persistent_id(("options", id));
         if row.secondary_clicked() || more.clicked() {
-            ui.memory_mut(|m| m.toggle_popup(menu));
+            egui::Popup::toggle_id(ui.ctx(), menu);
         }
         let over = row.hovered()
             || row.has_focus()
             || more.hovered()
             || more.has_focus()
-            || ui.memory(|m| m.is_popup_open(menu));
+            || egui::Popup::is_id_open(ui.ctx(), menu);
         if selected || over {
             ui.painter()
                 .rect_filled(rect, 8., if selected { SELECTED } else { HOVER });
@@ -530,17 +529,12 @@ impl Desktop {
                 session.cwd.display()
             ))
             .clicked();
-        egui::popup_above_or_below_widget(
-            ui,
-            menu,
-            &more,
-            if ui.clip_rect().bottom() - rect.bottom() < 100. {
-                egui::AboveOrBelow::Above
-            } else {
-                egui::AboveOrBelow::Below
-            },
-            egui::PopupCloseBehavior::CloseOnClick,
-            |ui| {
+        egui::Popup::from_response(&more)
+            .id(menu)
+            .open_memory(None)
+            .close_behavior(egui::PopupCloseBehavior::CloseOnClick)
+            .layout(egui::Layout::top_down_justified(egui::Align::Min))
+            .show(|ui| {
                 ui.set_min_width(124.);
                 let s = &mut self.engine.sessions[i];
                 if ui.button(t!("Rename      F2", "Đổi tên      F2")).clicked() {
@@ -557,8 +551,7 @@ impl Desktop {
                     s.pinned = !s.pinned;
                     self.engine.save(i);
                 }
-            },
-        );
+            });
         if clicked {
             self.select(id);
         }

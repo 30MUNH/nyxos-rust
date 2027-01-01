@@ -31,7 +31,7 @@ fn option(
     trailing: Icon,
 ) -> bool {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 62.), egui::Sense::hover());
-    let response = icons::clickable(ui, rect, ui.id().with(("setup-option", name)), name);
+    let response = icons::clickable(ui, rect, ui.scope_id().with(("setup-option", name)), name);
     let fill = if response.is_pointer_button_down_on() {
         SELECTED
     } else if response.hovered() || response.has_focus() {
@@ -299,7 +299,7 @@ impl Setup {
 
     /// Returns true when the user picks the built-in team.
     fn start(&mut self, ui: &mut Ui, cfg: &Settings) -> bool {
-        let compact = ui.ctx().screen_rect().height() < 700.;
+        let compact = ui.ctx().content_rect().height() < 700.;
         ui.add_space(if compact { 4. } else { 28. });
         if self.adding_api {
             if ui.button(t!("Back", "Quay lại")).clicked() {
@@ -698,7 +698,8 @@ impl Setup {
 }
 
 impl Desktop {
-    pub(super) fn setup_ui(&mut self, ctx: &egui::Context) {
+    pub(super) fn setup_ui(&mut self, root: &mut egui::Ui) {
+        let ctx = &root.ctx().clone();
         let Some(mut setup) = self.setup.take() else {
             return;
         };
@@ -710,14 +711,14 @@ impl Desktop {
         let mut back = false;
         let mut apply = false;
         let review = !setup.rows.is_empty();
-        egui::TopBottomPanel::top("setup-title")
+        egui::Panel::top("setup-title")
             .frame(
                 Frame::NONE
                     .fill(PANEL)
                     .inner_margin(egui::Margin::symmetric(12, 10)),
             )
-            .exact_height(window::HEIGHT)
-            .show(ctx, |ui| {
+            .exact_size(window::HEIGHT)
+            .show(root, |ui| {
                 window::title_bar(ui);
                 ui.horizontal_centered(|ui| {
                     window::controls(ui);
@@ -733,9 +734,9 @@ impl Desktop {
                 });
             });
         if review || !setup.first {
-            egui::TopBottomPanel::bottom("setup-footer")
+            egui::Panel::bottom("setup-footer")
                 .frame(Frame::NONE.fill(PANEL).inner_margin(14))
-                .show(ctx, |ui| {
+                .show(root, |ui| {
                     if review && !setup.error.is_empty() {
                         ui.colored_label(RED, &setup.error);
                     }
@@ -779,7 +780,7 @@ impl Desktop {
                     .fill(BG)
                     .inner_margin(egui::Margin::symmetric(18, 16)),
             )
-            .show(ctx, |ui| {
+            .show(root, |ui| {
                 let mut area = ui.max_rect();
                 if area.width() > width {
                     area = egui::Rect::from_center_size(

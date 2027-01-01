@@ -57,7 +57,7 @@ fn send_button(ui: &mut egui::Ui, enabled: bool, busy: bool) -> bool {
 impl Desktop {
     pub(super) fn composer(&mut self, ctx: &egui::Context, bounds: Rect) {
         let width = (bounds.width() - 48.).min(710.);
-        egui::Area::new("composer-panel".into())
+        egui::Area::new(egui::Id::unique("composer-panel"))
             .pivot(egui::Align2::CENTER_BOTTOM)
             .fixed_pos(bounds.center_bottom() - vec2(0., 18.))
             .movable(false)
@@ -76,7 +76,7 @@ impl Desktop {
             session.paused || session.blocked().is_some()
         });
         let mut open_session = false;
-        let edit_id = egui::Id::new(("composer", id));
+        let edit_id = egui::Id::unique(("composer", id));
         let focused = ui.memory(|m| m.has_focus(edit_id));
         let mut send = false;
         let mut attach = false;
@@ -273,7 +273,7 @@ impl Desktop {
                     .id(edit_id)
                     .desired_width(f32::INFINITY)
                     .font(font)
-                    .frame(false)
+                    .frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(4, 2)))
                     .desired_rows(1)
                     .hint_text(context::truncate(&hint, 64))
                     .return_key(KeyboardShortcut::new(Modifiers::SHIFT, Key::Enter));

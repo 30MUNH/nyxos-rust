@@ -5,7 +5,7 @@ use egui::{
 };
 
 fn focus_id() -> egui::Id {
-    "terminal-screen".into()
+    egui::Id::unique("terminal-screen")
 }
 pub(super) fn focus(ui: &egui::Ui) {
     ui.memory_mut(|m| m.request_focus(focus_id()));
@@ -16,10 +16,16 @@ pub(super) fn capture(ctx: &egui::Context, input: &mut egui::RawInput, keys: &mu
     if !ctx.memory(|m| m.has_focus(focus_id())) {
         return;
     }
-    let selected = LabelSelectionState::load(ctx).has_selection();
-    let shift = input.modifiers.shift;
+    let selected = ctx
+        .with_plugin(|state: &mut LabelSelectionState| state.has_selection())
+        .unwrap_or(false);
+    let mut shift = ctx.input(|i| i.modifiers.shift);
     input.events.retain(|event| {
         let take = match event {
+            Event::ModifiersChanged(modifiers) => {
+                shift = modifiers.shift;
+                false
+            }
             Event::Text(_) | Event::Paste(_) | Event::Cut => true,
             Event::Copy => !shift && !selected && !cfg!(target_os = "macos"),
             Event::Ime(_) => true,
@@ -152,12 +158,30 @@ fn layout(screen: &vt100::Screen, font: &FontId, focused: bool) -> LayoutJob {
     job.append(&run, 0., last);
     job
 }
+/// Unsmoothed, so one wheel step scrolls the shell once.
+fn wheel(input: &egui::InputState, page: f32) -> f32 {
+    input
+        .events
+        .iter()
+        .filter_map(|event| match event {
+            Event::MouseWheel { unit, delta, .. } => Some(
+                delta.y
+                    * match unit {
+                        egui::MouseWheelUnit::Point => 1.,
+                        egui::MouseWheelUnit::Line => 40.,
+                        egui::MouseWheelUnit::Page => page,
+                    },
+            ),
+            _ => None,
+        })
+        .sum()
+}
 /// Draws the shell and passes it the captured keys.
 pub(super) fn show(ui: &mut egui::Ui, shell: &mut Terminal, keys: Vec<Event>) -> Result<()> {
     let id = focus_id();
     let font = FontId::monospace(13.);
     // Laid out text snaps to pixels, so measure a full line instead of one glyph.
-    let cell = ui.fonts(|f| {
+    let cell = ui.fonts_mut(|f| {
         let line = f.layout_no_wrap("M".repeat(100), font.clone(), TEXT);
         egui::vec2(line.size().x / 100., f.row_height(&font))
     });
@@ -174,7 +198,7 @@ pub(super) fn show(ui: &mut egui::Ui, shell: &mut Terminal, keys: Vec<Event>) ->
         (
             i.pointer.any_pressed(),
             i.pointer.interact_pos(),
-            i.raw_scroll_delta.y,
+            wheel(i, rect.height()),
             i.modifiers.alt,
         )
     });
@@ -204,6 +228,8 @@ pub(super) fn show(ui: &mut egui::Ui, shell: &mut Terminal, keys: Vec<Event>) ->
         // Lets Vietnamese and other input methods compose at the cursor.
         ui.output_mut(|o| {
             o.ime = Some(egui::output::IMEOutput {
+                purpose: egui::IMEPurpose::Terminal,
+                should_interrupt_composition: false,
                 rect,
                 cursor_rect: egui::Rect::from_min_size(at, cell),
             })

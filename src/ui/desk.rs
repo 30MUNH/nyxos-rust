@@ -92,12 +92,13 @@ fn repeated_command(t: &Turn) -> bool {
     recent.next() == Some(first) && recent.next() == Some(first)
 }
 impl Desktop {
-    pub(super) fn workspace(&mut self, ctx: &egui::Context) {
-        egui::SidePanel::left("tools")
-            .exact_width(206.)
+    pub(super) fn workspace(&mut self, root: &mut egui::Ui) {
+        let ctx = &root.ctx().clone();
+        egui::Panel::left("tools")
+            .exact_size(206.)
             .resizable(false)
             .frame(Frame::NONE.fill(PANEL).inner_margin(12))
-            .show(ctx, |ui| {
+            .show(root, |ui| {
                 window::title_bar(ui);
                 ui.horizontal(|ui| {
                     window::controls(ui);
@@ -126,14 +127,14 @@ impl Desktop {
                 });
             });
         let Some(page) = self.desk.page else { return };
-        egui::TopBottomPanel::top("desk-header")
-            .exact_height(window::HEIGHT)
+        egui::Panel::top("desk-header")
+            .exact_size(window::HEIGHT)
             .frame(
                 Frame::NONE
                     .fill(BG)
                     .inner_margin(egui::Margin::symmetric(18, 10)),
             )
-            .show(ctx, |ui| {
+            .show(root, |ui| {
                 window::title_bar(ui);
                 ui.horizontal_centered(|ui| {
                     let title = pages().iter().find(|p| p.0 == page).unwrap().2;
@@ -178,9 +179,10 @@ impl Desktop {
                     });
                 });
             });
+        self.area = root.available_rect_before_wrap();
         egui::CentralPanel::default()
             .frame(Frame::NONE.fill(BG).inner_margin(18))
-            .show(ctx, |ui| {
+            .show(root, |ui| {
                 ui.push_id(format!("{page:?}"), |ui| {
                     ui.set_min_size(ui.available_size());
                     match page {

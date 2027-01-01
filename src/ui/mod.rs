@@ -126,6 +126,8 @@ pub struct Desktop {
     open_logs: Vec<egui::Id>,
     agent_offset: usize,
     composer_top: Option<f32>,
+    /// The space dialogs may cover, beside the sidebar and below the header.
+    area: egui::Rect,
     office: Office,
     agent_menu: Option<(crate::office::Pick, egui::Pos2)>,
     pane: Pane,
@@ -152,7 +154,6 @@ pub struct Desktop {
     import_path: String,
     drafts: HashMap<u64, Draft>,
     focus: bool,
-    ime_disabled: bool,
     notice: Option<(String, Instant)>,
     models: Option<Receiver<Result<Vec<String>>>>,
     paths: Vec<String>,
@@ -280,6 +281,7 @@ impl Desktop {
             open_logs: vec![],
             agent_offset: 0,
             composer_top: None,
+            area: egui::Rect::EVERYTHING,
             office,
             agent_menu: None,
             pane: Pane::Chat,
@@ -306,7 +308,6 @@ impl Desktop {
             import_path: String::new(),
             drafts,
             focus: true,
-            ime_disabled: false,
             notice: interrupted.then(|| {
                 (
                     t!(
@@ -351,7 +352,7 @@ impl Desktop {
     }
     fn sidebar_visible(&self, ctx: &egui::Context) -> bool {
         self.side
-            && (self.view != View::Split || ctx.screen_rect().width() >= MIN_SPLIT + MIN_SIDEBAR)
+            && (self.view != View::Split || ctx.content_rect().width() >= MIN_SPLIT + MIN_SIDEBAR)
     }
     fn show_sidebar(&mut self, ctx: &egui::Context) {
         self.side = true;
@@ -488,51 +489,37 @@ impl Desktop {
         let Some(file) = &self.screenshot else { return };
         self.frames += 1;
         if self.frames == 6 {
-            ctx.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));
-        }
-        if let Some(image) = ctx.input(|i| {
-            i.events.iter().find_map(|e| {
-                if let egui::Event::Screenshot { image, .. } = e {
-                    Some(image.clone())
-                } else {
-                    None
-                }
-            })
-        }) {
-            let bytes: Vec<_> = image.pixels.iter().flat_map(|c| c.to_array()).collect();
-            image::save_buffer(
-                file,
-                &bytes,
-                image.width() as u32,
-                image.height() as u32,
-                image::ColorType::Rgba8,
-            )
-            .expect("PNG");
-            ctx.send_viewport_cmd(ViewportCommand::Close);
+            let (file, ctx) = (file.clone(), ctx.clone());
+            ctx.clone().request_screenshot(move |image| {
+                image::save_buffer(
+                    file,
+                    image.as_raw(),
+                    image.width() as u32,
+                    image.height() as u32,
+                    image::ColorType::Rgba8,
+                )
+                .expect("PNG");
+                ctx.send_viewport_cmd(ViewportCommand::Close);
+            });
         }
         ctx.request_repaint();
     }
 }
-// A Wayland compositor can reply to each cursor-area update with Ime::Disabled.
-// egui-winit sends the area again on every nonempty input, including this reply.
-fn filter_ime_repeats(events: &mut Vec<egui::Event>, disabled: &mut bool) {
-    events.retain(|event| match event {
-        egui::Event::Ime(egui::ImeEvent::Disabled) => !std::mem::replace(disabled, true),
-        egui::Event::Ime(_) | egui::Event::WindowFocused(_) => {
-            *disabled = false;
-            true
-        }
-        _ => true,
-    });
+/// Moves the area to the offset a jump button stored for it, if any.
+fn jump_scroll(ui: &egui::Ui, id: egui::Id, area: egui::ScrollArea) -> egui::ScrollArea {
+    match ui.data_mut(|d| d.remove_temp(id)) {
+        Some(y) => area.vertical_scroll_offset(y),
+        None => area,
+    }
 }
 
 impl eframe::App for Desktop {
     fn raw_input_hook(&mut self, ctx: &egui::Context, input: &mut egui::RawInput) {
-        filter_ime_repeats(&mut input.events, &mut self.ime_disabled);
         shell::capture(ctx, input, &mut self.panels.keys);
     }
 
-    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+    // Also runs while the window is hidden, so agents keep going when minimized.
+    fn logic(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
         self.engine.tick();
         self.usage_tick();
         self.access_toast(ctx);
@@ -572,9 +559,13 @@ impl eframe::App for Desktop {
             self.approval_open = true
         }
         self.last_pending = self.engine.pending.len();
+    }
+
+    fn ui(&mut self, root: &mut egui::Ui, frame: &mut eframe::Frame) {
+        let ctx = &root.ctx().clone();
         if self.setup.is_some() {
             if self.engine.pending.is_empty() {
-                self.setup_ui(ctx);
+                self.setup_ui(root);
                 self.sync_workspace(ctx);
                 if !self.engine.timers.is_empty() {
                     ctx.request_repaint_after(std::time::Duration::from_secs(1));
@@ -593,7 +584,7 @@ impl eframe::App for Desktop {
             self.toggle_mini(ctx);
         }
         if self.mini.is_some() {
-            self.mini_ui(ctx);
+            self.mini_ui(root);
             if !self.engine.timers.is_empty() {
                 ctx.request_repaint_after(std::time::Duration::from_secs(1));
             }
@@ -647,8 +638,8 @@ impl eframe::App for Desktop {
             ctx.send_viewport_cmd(ViewportCommand::Fullscreen(!window::fullscreen(ctx)));
         }
         if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
-            if ctx.memory(|m| m.any_popup_open()) {
-                ctx.memory_mut(|m| m.close_popup());
+            if egui::Popup::is_any_open(ctx) {
+                egui::Popup::close_all(ctx);
             } else if self.agent_menu.is_some() {
                 self.agent_menu = None;
             } else if self.picker.is_some() {
@@ -669,9 +660,9 @@ impl eframe::App for Desktop {
             } else if self.office.selected.is_some() && self.view != View::Expanded {
                 self.office.selected = None;
                 self.office.card = None;
-            } else if ctx.memory(|m| m.had_focus_last_frame("search".into())) {
+            } else if ctx.memory(|m| m.had_focus_last_frame(egui::Id::unique("search"))) {
                 self.search.clear();
-                ctx.memory_mut(|m| m.surrender_focus("search".into()));
+                ctx.memory_mut(|m| m.surrender_focus(egui::Id::unique("search")));
                 self.focus = true;
             } else if window::fullscreen(ctx) {
                 ctx.send_viewport_cmd(ViewportCommand::Fullscreen(false));
@@ -693,35 +684,33 @@ impl eframe::App for Desktop {
             self.rename = Some(Rename::new(i, &self.engine.sessions[i]))
         }
         for file in ctx.input(|i| i.raw.dropped_files.clone()) {
-            if let Some(p) = file.path {
-                self.attach(p)
-            }
+            self.attach(file.path().to_path_buf())
         }
         // Keyboard zoom can reduce the logical width below the native window minimum.
-        if self.view == View::Split && ctx.screen_rect().width() < MIN_SPLIT {
+        if self.view == View::Split && ctx.content_rect().width() < MIN_SPLIT {
             self.view = View::Expanded;
         }
         if self.desk.page.is_some() {
-            self.workspace(ctx);
+            self.workspace(root);
             self.overlays(ctx);
             return;
         }
         if self.sidebar_visible(ctx) {
-            self.sidebar(ctx);
+            self.sidebar(root);
         }
-        self.header(ctx);
-        self.agent_strip(ctx);
-        self.tool_panel(ctx);
+        self.header(root);
+        self.agent_strip(root);
+        self.tool_panel(root);
         self.composer_top = None;
         // A layout change can free the sidebar space on the following frame.
-        let split =
-            self.view == View::Split && ctx.available_rect().width() >= MIN_OFFICE + MIN_CHAT;
+        let split = self.view == View::Split
+            && root.available_rect_before_wrap().width() >= MIN_OFFICE + MIN_CHAT;
         if split {
-            egui::SidePanel::right("conversation")
-                .default_width(495.)
-                .width_range(MIN_CHAT..=(ctx.available_rect().width() - MIN_OFFICE))
+            egui::Panel::right("conversation")
+                .default_size(495.)
+                .size_range(MIN_CHAT..=(root.available_rect_before_wrap().width() - MIN_OFFICE))
                 .frame(egui::Frame::NONE.fill(BG))
-                .show(ctx, |ui| {
+                .show(root, |ui| {
                     let edge = ui.max_rect().left_center();
                     let grip = egui::Rect::from_center_size(
                         edge + egui::vec2(2., 0.),
@@ -731,11 +720,12 @@ impl eframe::App for Desktop {
                     self.conversation(ui);
                 });
         }
-        let bounds = ctx.available_rect();
+        let bounds = root.available_rect_before_wrap();
+        self.area = bounds;
         let dashboard = self.view == View::Office || split;
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(BG))
-            .show(ctx, |ui| {
+            .show(root, |ui| {
                 if !dashboard {
                     self.conversation(ui);
                     return;
@@ -755,7 +745,7 @@ impl eframe::App for Desktop {
                 let bottom = if split {
                     0.
                 } else {
-                    ctx.memory(|m| m.area_rect(egui::Id::new("composer-panel")))
+                    ctx.memory(|m| m.area_rect(egui::Id::unique("composer-panel")))
                         .map_or(142., |r| r.height() + 18.)
                 };
                 self.office_ui(ui, bottom);
@@ -802,37 +792,46 @@ impl Desktop {
     }
 }
 
+/// Runs one frame without a renderer. egui panics if texture updates are dropped unseen.
+#[cfg(test)]
+fn test_frame(
+    ctx: &egui::Context,
+    input: egui::RawInput,
+    ui: impl FnMut(&mut egui::Ui),
+) -> egui::FullOutput {
+    let mut output = ctx.run_ui(input, ui);
+    output.textures_delta.clear();
+    output
+}
+
 #[cfg(test)]
 mod input_tests {
     use super::*;
     use egui::{Event, ImeEvent};
 
     #[test]
-    fn repeated_ime_disable_stops_but_vietnamese_composition_survives() {
-        let mut disabled = false;
-        let off = Event::Ime(ImeEvent::Disabled);
-        let mut events = vec![off.clone(), off.clone()];
-        filter_ime_repeats(&mut events, &mut disabled);
-        assert_eq!(events.as_slice(), std::slice::from_ref(&off));
-        filter_ime_repeats(&mut events, &mut disabled);
-        assert!(events.is_empty());
-
+    fn vietnamese_composition_commits_once() {
         let ctx = egui::Context::default();
         let mut text = String::new();
-        for mut events in [
+        let preedit = |text: &str| {
+            Event::Ime(ImeEvent::Preedit {
+                text: text.into(),
+                active_range_chars: None,
+            })
+        };
+        for events in [
             vec![],
-            vec![off.clone(), Event::Ime(ImeEvent::Enabled)],
-            vec![Event::Ime(ImeEvent::Preedit("Tie".into()))],
-            vec![Event::Ime(ImeEvent::Commit("Tiếng".into())), off.clone()],
-            vec![off, Event::Text(" Việt".into())],
+            vec![preedit("Tie")],
+            vec![preedit("Tiế")],
+            vec![Event::Ime(ImeEvent::Commit("Tiếng".into()))],
+            vec![Event::Text(" Việt".into())],
         ] {
-            filter_ime_repeats(&mut events, &mut disabled);
             let input = egui::RawInput {
                 events,
                 ..Default::default()
             };
-            let _ = ctx.run(input, |ctx| {
-                egui::CentralPanel::default().show(ctx, |ui| {
+            let _ = test_frame(&ctx, input, |ui| {
+                egui::CentralPanel::default().show(ui, |ui| {
                     ui.text_edit_multiline(&mut text).request_focus();
                 });
             });

@@ -16,7 +16,11 @@ fn toggle_maximized(ctx: &egui::Context) {
 pub(super) fn title_bar(ui: &mut Ui) {
     let mut bar = ui.clip_rect();
     bar.set_height(HEIGHT);
-    let drag = ui.interact(bar, ui.id().with("window-title"), Sense::click_and_drag());
+    let drag = ui.interact(
+        bar,
+        ui.scope_id().with("window-title"),
+        Sense::click_and_drag(),
+    );
     if drag.double_clicked() {
         if fullscreen(ui.ctx()) {
             ui.ctx()
@@ -108,7 +112,7 @@ pub(super) fn controls(ui: &mut Ui) {
         let center = group.left_center() + vec2(10. + 21. * index as f32, 0.);
         let hit = Rect::from_center_size(center, vec2(21., 26.));
         let response = ui.interact(hit, id.with(index), Sense::click());
-        response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
         let fill = if !active {
             Color32::from_gray(102)
         } else if response.is_pointer_button_down_on() {
@@ -142,10 +146,10 @@ pub(super) fn resize_handles(ctx: &egui::Context) {
     if ctx.input(|i| i.viewport().maximized.unwrap_or(false)) || fullscreen(ctx) {
         return;
     }
-    let screen = ctx.screen_rect();
+    let screen = ctx.content_rect();
     let ui = Ui::new(
         ctx.clone(),
-        "window-edges".into(),
+        egui::Id::unique("window-edges"),
         egui::UiBuilder::new()
             .layer_id(egui::LayerId::background())
             .max_rect(screen),
@@ -173,7 +177,7 @@ pub(super) fn resize_handles(ctx: &egui::Context) {
         };
         let rect = Rect::from_center_size(center, size).intersect(screen);
         let handle = ui
-            .interact(rect, ui.id().with(direction as u8), Sense::drag())
+            .interact(rect, ui.scope_id().with(direction as u8), Sense::drag())
             .on_hover_cursor(cursor);
         if handle.drag_started_by(PointerButton::Primary) {
             native_drag(ctx, ViewportCommand::BeginResize(direction));

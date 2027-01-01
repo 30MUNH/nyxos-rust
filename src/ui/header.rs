@@ -1,11 +1,12 @@
 use super::*;
 use chrono::Local;
-use egui::{Align, Align2, Layout, Rect, Sense, Stroke, StrokeKind, WidgetInfo, WidgetType, vec2};
+use egui::{Align, Align2, Layout, Rect, Role, Sense, Stroke, StrokeKind, WidgetInfo, vec2};
 
 impl Desktop {
-    pub(super) fn header(&mut self, ctx: &egui::Context) {
-        let show_controls = ctx.available_rect().left() == ctx.screen_rect().left();
-        egui::TopBottomPanel::top("workspace")
+    pub(super) fn header(&mut self, root: &mut egui::Ui) {
+        let ctx = &root.ctx().clone();
+        let show_controls = root.available_rect_before_wrap().left() == ctx.content_rect().left();
+        egui::Panel::top("workspace")
             .frame(
                 egui::Frame::NONE
                     .fill(BG)
@@ -14,8 +15,8 @@ impl Desktop {
                         10,
                     )),
             )
-            .exact_height(window::HEIGHT)
-            .show(ctx, |ui| {
+            .exact_size(window::HEIGHT)
+            .show(root, |ui| {
                 window::title_bar(ui);
                 ui.style_mut().interaction.selectable_labels = false;
                 ui.horizontal_centered(|ui| {
@@ -24,7 +25,7 @@ impl Desktop {
                         window::controls(ui);
                         ui.add_space(5.);
                         let hint = if self.view == View::Split
-                            && ctx.screen_rect().width() < MIN_SPLIT + MIN_SIDEBAR
+                            && ctx.content_rect().width() < MIN_SPLIT + MIN_SIDEBAR
                         {
                             t!(
                                 "Open sidebar and leave split view  ·  Ctrl+B",
@@ -198,7 +199,7 @@ impl Desktop {
                 ui.spacing_mut().item_spacing.x = 1.;
                 for (view, icon, label, hint) in tabs {
                     let enabled =
-                        view != View::Split || ui.ctx().screen_rect().width() >= MIN_SPLIT;
+                        view != View::Split || ui.ctx().content_rect().width() >= MIN_SPLIT;
                     if compact && !enabled {
                         continue;
                     }
@@ -318,14 +319,7 @@ fn view_tab(
         .layout_no_wrap(label.into(), bold(13.5), Color32::PLACEHOLDER);
     let width = text.size().x.ceil() + padding * 2. + icon_width;
     let (rect, response) = ui.allocate_exact_size(vec2(width, 32.), Sense::click());
-    response.widget_info(|| {
-        WidgetInfo::selected(
-            WidgetType::SelectableLabel,
-            ui.is_enabled(),
-            selected,
-            label,
-        )
-    });
+    response.widget_info(|| WidgetInfo::selected(Role::Button, ui.is_enabled(), selected, label));
     let color = if selected {
         ui.painter().rect_filled(rect, 8., SELECTED);
         ACCENT

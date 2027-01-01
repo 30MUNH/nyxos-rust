@@ -209,7 +209,7 @@ impl Desktop {
         let mut trace = false;
         let mut stop = false;
         let mut approve = false;
-        egui::Area::new(egui::Id::new(("office-agent", &key.name, key.session)))
+        egui::Area::new(egui::Id::unique(("office-agent", &key.name, key.session)))
             .fixed_pos(area.min)
             .movable(false)
             .fade_in(false)
@@ -231,7 +231,7 @@ impl Desktop {
                 let button = icons::clickable(
                     ui,
                     close_rect,
-                    ui.id().with("close"),
+                    ui.scope_id().with("close"),
                     t!("Close agent details", "Đóng thông tin agent"),
                 );
                 close = button.clicked();

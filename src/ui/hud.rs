@@ -17,7 +17,7 @@ impl Desktop {
                 .max_by_key(|s| s.updated)
                 .map(|s| s.id)
         });
-        let popup = egui::Area::new("agent-actions".into())
+        let popup = egui::Area::new(egui::Id::unique("agent-actions"))
             .fixed_pos(pos)
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {
@@ -122,7 +122,7 @@ impl Desktop {
     }
 
     pub(super) fn controls(&mut self, ctx: &egui::Context, rect: Rect) -> Rect {
-        egui::Area::new("camera-controls".into())
+        egui::Area::new(egui::Id::unique("camera-controls"))
             .pivot(Align2::RIGHT_TOP)
             .fixed_pos(rect.right_top() + vec2(-14., 14.))
             .movable(false)

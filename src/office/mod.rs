@@ -242,7 +242,7 @@ impl Office {
             ));
         }
         let clock = if animate { self.tick as f32 } else { 0. };
-        if !ui.ctx().wants_keyboard_input()
+        if !ui.ctx().egui_wants_keyboard_input()
             && ui.input(|i| i.modifiers.is_none() && i.key_pressed(Key::Space))
             && let Some(target) = self.selected.clone().or_else(|| {
                 active

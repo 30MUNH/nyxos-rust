@@ -10,8 +10,8 @@ struct WebOffice {
     settings: Settings,
 }
 impl eframe::App for WebOffice {
-    fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
-        egui::TopBottomPanel::top("menu").show(ctx, |ui| {
+    fn ui(&mut self, root: &mut egui::Ui, _: &mut eframe::Frame) {
+        egui::Panel::top("menu").show(root, |ui| {
             ui.horizontal(|ui| {
                 ui.strong("NyxOS");
                 if ui.button(t!("Overview", "Toàn cảnh")).clicked() {
@@ -38,7 +38,7 @@ impl eframe::App for WebOffice {
         });
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE)
-            .show(ctx, |ui| {
+            .show(root, |ui| {
                 self.office.view(ui, &self.settings, &[], 0.);
             });
     }
