@@ -9,15 +9,15 @@ impl Desktop {
     pub(super) fn conversation(&mut self, ui: &mut egui::Ui) {
         let width = (ui.available_width() - 40.).min(756.);
         if self.pane != Pane::Stats {
-            egui::TopBottomPanel::bottom("input-bar")
+            egui::Panel::bottom("input-bar")
                 .frame(
                     egui::Frame::NONE
                         .fill(BG)
                         .inner_margin(egui::Margin::symmetric(0, 16)),
                 )
-                .min_height(0.)
+                .min_size(0.)
                 .resizable(false)
-                .show_inside(ui, |ui| {
+                .show(ui, |ui| {
                     ui.vertical_centered(|ui| {
                         ui.allocate_ui_with_layout(
                             vec2(width, 0.),
@@ -129,7 +129,8 @@ impl Desktop {
         let mut retry = None;
         let mut compare = None;
         let mut cancel = None;
-        let scroll = egui::ScrollArea::vertical()
+        let jump_to = ui.make_persistent_id("jump");
+        let scroll = jump_scroll(ui, jump_to, egui::ScrollArea::vertical())
             .id_salt((self.pane as u8, id))
             .stick_to_bottom(true)
             .auto_shrink([false, false])
@@ -266,7 +267,9 @@ impl Desktop {
                 }
             });
 
-        if scroll.state.offset.y + scroll.inner_rect.height() + 64. < scroll.content_size.y {
+        if scroll.state.clamped_offset().y + scroll.inner_rect.height() + 64.
+            < scroll.content_size.y
+        {
             let rect = egui::Rect::from_center_size(
                 scroll.inner_rect.center_bottom() - vec2(0., 22.),
                 vec2(34., 34.),
@@ -287,9 +290,8 @@ impl Desktop {
                 .on_hover_text(t!("Go to latest message", "Về tin mới nhất"))
                 .clicked()
             {
-                let mut state = scroll.state;
-                state.offset.y = (scroll.content_size.y - scroll.inner_rect.height()).max(0.);
-                state.store(ui.ctx(), scroll.id);
+                let bottom = (scroll.content_size.y - scroll.inner_rect.height()).max(0.);
+                ui.data_mut(|d| d.insert_temp(jump_to, bottom));
                 ui.ctx().request_repaint();
             }
         }

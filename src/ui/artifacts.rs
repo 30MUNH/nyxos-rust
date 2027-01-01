@@ -428,7 +428,7 @@ impl Desktop {
         self.side = false;
         self.view = View::Expanded;
         self.pane = Pane::Chat;
-        if ctx.screen_rect().width() < 790. {
+        if ctx.content_rect().width() < 790. {
             self.desk.page = Some(Page::Files);
             self.panels.tool = None;
         } else {
@@ -593,7 +593,7 @@ impl Desktop {
                 );
                 if ui.button(t!("Save", "Lưu")).clicked() {
                     save = true;
-                    ui.close_menu();
+                    ui.close();
                 }
             });
             if target.file.to_lowercase().ends_with(".pdf") {
@@ -711,7 +711,8 @@ mod interactions {
         std::fs::write(dir.join("other.md"), "# Example")?;
         let mut desktop = Desktop::with_engine(&ctx, engine, None)?;
         let frame = |desktop: &mut Desktop, events| {
-            ctx.run(
+            test_frame(
+                &ctx,
                 egui::RawInput {
                     screen_rect: Some(egui::Rect::from_min_size(
                         egui::Pos2::ZERO,
@@ -720,10 +721,10 @@ mod interactions {
                     events,
                     ..Default::default()
                 },
-                |ctx| {
-                    desktop.file_shortcuts(ctx);
-                    desktop.tool_panel(ctx);
-                    egui::CentralPanel::default().show(ctx, |ui| desktop.conversation(ui));
+                |ui| {
+                    desktop.file_shortcuts(ui.ctx());
+                    desktop.tool_panel(ui);
+                    egui::CentralPanel::default().show(ui, |ui| desktop.conversation(ui));
                 },
             )
         };
@@ -749,9 +750,9 @@ mod interactions {
         }
         assert_eq!(desktop.files.source.as_ref().unwrap().line, 2);
         frame(&mut desktop, shortcut(Key::F));
-        assert!(ctx.wants_keyboard_input());
+        assert!(ctx.egui_wants_keyboard_input());
         frame(&mut desktop, shortcut(Key::G));
-        assert!(ctx.wants_keyboard_input());
+        assert!(ctx.egui_wants_keyboard_input());
         let result = frame(&mut desktop, vec![]);
         let pos = result
             .shapes
@@ -784,8 +785,8 @@ mod interactions {
         assert!(!draft.contains("fn first()"));
         assert!(desktop.engine.sessions[0].turns.is_empty());
         desktop.usage_tick();
-        let _ = ctx.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| desktop.usage_ui(ui));
+        let _ = test_frame(&ctx, egui::RawInput::default(), |ui| {
+            egui::CentralPanel::default().show(ui, |ui| desktop.usage_ui(ui));
         });
         Ok(())
     }

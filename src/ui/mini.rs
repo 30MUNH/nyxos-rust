@@ -19,7 +19,7 @@ impl Desktop {
             }
         } else {
             self.mini = Some(Restore {
-                size: ctx.screen_rect().size(),
+                size: ctx.content_rect().size(),
                 full: window::fullscreen(ctx),
                 maximized: ctx.input(|i| i.viewport().maximized.unwrap_or(false)),
             });
@@ -30,12 +30,13 @@ impl Desktop {
             ctx.send_viewport_cmd(ViewportCommand::WindowLevel(WindowLevel::AlwaysOnTop));
         }
     }
-    pub(super) fn mini_ui(&mut self, ctx: &egui::Context) {
+    pub(super) fn mini_ui(&mut self, root: &mut egui::Ui) {
+        let ctx = &root.ctx().clone();
         let mut restore = ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
         let mut open = None;
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(BG).inner_margin(12))
-            .show(ctx, |ui| {
+            .show(root, |ui| {
                 window::title_bar(ui);
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("NyxOS").font(bold(16.)));

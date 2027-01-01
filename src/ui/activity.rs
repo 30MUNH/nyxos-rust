@@ -243,7 +243,7 @@ impl Desktop {
                                     .clicked()
                                 {
                                     old = Some(other.id);
-                                    ui.close_menu();
+                                    ui.close();
                                 }
                             }
                         },

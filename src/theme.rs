@@ -46,7 +46,7 @@ pub fn apply(ctx: &egui::Context) {
         .unwrap()
         .push("Fallback".into());
     ctx.set_fonts(f);
-    let mut style = (*ctx.style()).clone();
+    let mut style = (*ctx.global_style()).clone();
     style.spacing.item_spacing = egui::vec2(8., 7.);
     style.spacing.button_padding = egui::vec2(10., 6.);
     style.spacing.interact_size.y = 29.;
@@ -91,5 +91,5 @@ pub fn apply(ctx: &egui::Context) {
     style
         .text_styles
         .insert(egui::TextStyle::Small, FontId::proportional(12.5));
-    ctx.set_style(style);
+    ctx.set_global_style(style);
 }

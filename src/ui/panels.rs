@@ -107,7 +107,7 @@ impl Desktop {
                     self.view = View::Expanded;
                     self.pane = Pane::Chat;
                     self.side = false;
-                    ui.close_menu();
+                    ui.close();
                 }
             }
             if ui
@@ -115,21 +115,22 @@ impl Desktop {
                 .clicked()
             {
                 self.desk.page = Some(Page::Grid);
-                ui.close_menu();
+                ui.close();
             }
             if ui.button(t!("Needs attention", "Cần xử lý")).clicked() {
                 self.desk.page = Some(Page::Activity);
-                ui.close_menu();
+                ui.close();
             }
         });
     }
-    pub(super) fn tool_panel(&mut self, ctx: &egui::Context) {
+    pub(super) fn tool_panel(&mut self, root: &mut egui::Ui) {
+        let ctx = &root.ctx().clone();
         let Some(tool) = self.panels.tool else { return };
         if self.view != View::Expanded || self.pane != Pane::Chat {
             self.panels.tool = None;
             return;
         }
-        let width = ctx.available_rect().width();
+        let width = root.available_rect_before_wrap().width();
         if width < 790. {
             if self.side {
                 self.side = false;
@@ -143,11 +144,11 @@ impl Desktop {
             }
             return;
         }
-        egui::SidePanel::right("work-panel")
-            .width_range(370. ..=width - MIN_CHAT)
-            .default_width((width * 0.48).min(690.))
+        egui::Panel::right("work-panel")
+            .size_range(370. ..=width - MIN_CHAT)
+            .default_size((width * 0.48).min(690.))
             .frame(egui::Frame::NONE.fill(PANEL).inner_margin(12))
-            .show(ctx, |ui| {
+            .show(root, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     ui.strong(tool.title());
                     if let Some(id) = self.engine.settings.current {
@@ -449,9 +450,9 @@ mod tests {
                 ..Default::default()
             };
             shell::capture(&ctx, &mut input, &mut desktop.panels.keys);
-            let output = ctx.run(input, |ctx| {
-                desktop.tool_panel(ctx);
-                egui::CentralPanel::default().show(ctx, |ui| desktop.conversation(ui));
+            let output = test_frame(&ctx, input, |ui| {
+                desktop.tool_panel(ui);
+                egui::CentralPanel::default().show(ui, |ui| desktop.conversation(ui));
             });
             let text = |shape: egui::epaint::ClippedShape| match shape.shape {
                 egui::Shape::Text(t) => {

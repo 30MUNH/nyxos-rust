@@ -168,6 +168,7 @@ impl Desktop {
         .default_width(540.)
         .collapsible(false)
         .open(&mut open)
+        .constrain_to(self.area)
         .show(ctx, |ui| {
             ui.horizontal(|ui| {
                 if ui.button("↑").clicked() {
@@ -245,13 +246,14 @@ impl Desktop {
         let mut open = true;
         let mut create = false;
         egui::Window::new(t!("New session", "Phiên mới"))
-            .id("session-new".into())
+            .id(egui::Id::unique("session-new"))
             .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .resizable(false)
             .default_width(486.)
             .open(&mut open)
             .collapsible(false)
-            .show(ctx, |ui| {
+            .constrain_to(self.area)
+.show(ctx, |ui| {
                 ui.spacing_mut().item_spacing.y = 11.;
                 ui.label(
                     RichText::new(t!("Working folder", "Thư mục làm việc"))
@@ -348,10 +350,11 @@ impl Desktop {
         egui::Window::new(t!("NyxOS team", "Đội NyxOS"))
             .default_width(775.)
             .default_pos(egui::pos2(
-                (ctx.screen_rect().width() - 775.).max(0.) * 0.5,
+                (ctx.content_rect().width() - 775.).max(0.) * 0.5,
                 65.,
             ))
             .open(&mut open)
+            .constrain_to(self.area)
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
                     if ui.add(primary(t!("+ Add agent", "+ Thêm agent"))).clicked() {
@@ -448,9 +451,10 @@ impl Desktop {
         }
         let mut saved = false;
         egui::Window::new(t!("Configure agent", "Cấu hình agent"))
-            .id("role-edit".into())
+            .id(egui::Id::unique("role-edit"))
             .open(&mut open)
             .default_width(470.)
+            .constrain_to(self.area)
             .show(ctx, |ui| {
                 if ed.new {
                     ui.add(
@@ -554,13 +558,14 @@ impl Desktop {
         }
         let mut decision = None;
         egui::Window::new(tf!("Needs approval ({})", "Chờ duyệt ({})", self.engine.pending.len()))
-            .id("approval".into())
+            .id(egui::Id::unique("approval"))
             .default_width(490.)
             .anchor(egui::Align2::RIGHT_TOP, [-14., 57.])
             .collapsible(false)
-            .show(ctx, |ui| {
+            .constrain_to(self.area)
+.show(ctx, |ui| {
                 egui::ScrollArea::vertical()
-                    .max_height(ctx.screen_rect().height() * 0.62)
+                    .max_height(ctx.content_rect().height() * 0.62)
                     .show(ui, |ui| {
                         for (n, p) in self.engine.pending.iter_mut().enumerate() {
                             ui.push_id((p.session, p.request.id.to_string()), |ui| {
@@ -654,7 +659,8 @@ impl Desktop {
             let mut open = true;
             egui::Window::new(t!("Settings", "Cài đặt"))
                 .open(&mut open)
-                .show(ctx, |ui| {
+                .constrain_to(self.area)
+.show(ctx, |ui| {
                     if ui.horizontal(|ui| language(ui, &mut self.engine.settings)).inner {
                         self.engine.save_config();
                     }
@@ -722,6 +728,7 @@ impl Desktop {
                 .resizable(false)
                 .collapsible(false)
                 .open(&mut open)
+                .constrain_to(self.area)
                 .show(ctx, |ui| {
                     let mut edit = egui::TextEdit::singleline(&mut rename.title)
                         .id_salt(("rename", rename.index))
@@ -767,6 +774,7 @@ impl Desktop {
             egui::Window::new(t!("Notice", "Thông báo"))
                 .open(&mut open)
                 .collapsible(false)
+                .constrain_to(self.area)
                 .show(ctx, |ui| {
                     ui.colored_label(RED, e);
                 });
@@ -782,8 +790,9 @@ impl Desktop {
             self.notice = None;
         }
         if let Some((text, _)) = &self.notice {
-            egui::Area::new("notice".into())
+            egui::Area::new(egui::Id::unique("notice"))
                 .anchor(egui::Align2::CENTER_TOP, [0., 60.])
+                .constrain_to(self.area)
                 .show(ctx, |ui| {
                     egui::Frame::popup(ui.style()).show(ui, |ui| {
                         ui.label(text);

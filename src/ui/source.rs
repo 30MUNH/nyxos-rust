@@ -150,7 +150,7 @@ impl Document {
         let theme = CodeTheme::dark(13.);
         let language = name.rsplit_once('.').map_or("txt", |(_, ext)| ext);
         let query = self.search.to_lowercase();
-        let id = ui.id().with((name, self.diff));
+        let id = ui.scope_id().with((name, self.diff));
         let mut scroll = egui::ScrollArea::both()
             .id_salt(id)
             .auto_shrink([false, false]);

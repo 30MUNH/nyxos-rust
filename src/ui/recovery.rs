@@ -297,7 +297,8 @@ mod tests {
         let mut desktop = Desktop::with_engine(&ctx, engine, None)?;
         desktop.select(id);
         let render = |desktop: &mut Desktop| {
-            let output = ctx.run(
+            let output = test_frame(
+                &ctx,
                 egui::RawInput {
                     screen_rect: Some(egui::Rect::from_min_size(
                         egui::Pos2::ZERO,
@@ -306,9 +307,9 @@ mod tests {
                     focused: true,
                     ..Default::default()
                 },
-                |ctx| {
-                    desktop.access_toast(ctx);
-                    egui::CentralPanel::default().show(ctx, |ui| desktop.conversation(ui));
+                |ui| {
+                    desktop.access_toast(ui.ctx());
+                    egui::CentralPanel::default().show(ui, |ui| desktop.conversation(ui));
                 },
             );
             output
@@ -345,8 +346,8 @@ mod tests {
         assert!(desktop.notice.as_ref().unwrap().0.contains(&notice));
         desktop.engine.alerts.clear();
         desktop.view = View::Office;
-        let office = ctx.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| desktop.composer_ui(ui));
+        let office = test_frame(&ctx, egui::RawInput::default(), |ui| {
+            egui::CentralPanel::default().show(ui, |ui| desktop.composer_ui(ui));
         });
         assert!(office.shapes.iter().any(
             |shape| matches!(&shape.shape, egui::Shape::Text(t) if t.galley.text() == t!("Open session", "Mở phiên"))

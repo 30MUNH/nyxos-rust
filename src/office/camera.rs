@@ -236,7 +236,7 @@ impl Camera {
             self.home = false;
             manual = true;
         }
-        if !r.ctx.wants_keyboard_input() && r.ctx.input(|i| self.keyboard(i)) {
+        if !r.ctx.egui_wants_keyboard_input() && r.ctx.input(|i| self.keyboard(i)) {
             manual = true
         }
         if !self.home {

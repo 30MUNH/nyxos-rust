@@ -329,9 +329,7 @@ impl Icon {
     }
     pub fn button(self, ui: &mut egui::Ui, name: &str, selected: bool) -> Response {
         let (rect, r) = ui.allocate_exact_size(vec2(32., 32.), Sense::click());
-        r.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), name)
-        });
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), name));
         let over = r.hovered() || r.has_focus();
         if selected || over {
             ui.painter()
@@ -395,7 +393,6 @@ pub(super) fn clickable(ui: &egui::Ui, rect: Rect, id: egui::Id, name: &str) -> 
     let response = ui
         .interact(rect, id, Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand);
-    response
-        .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), name));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), name));
     response
 }

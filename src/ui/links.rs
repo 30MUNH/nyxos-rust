@@ -1,5 +1,5 @@
 use super::*;
-use egui::text::LayoutJob;
+use egui::text::{ByteIndex, LayoutJob};
 use regex::Regex;
 use std::{
     path::Path,
@@ -38,28 +38,28 @@ const ACTION: &str = "nyx-file-action";
 const ROOT: &str = "nyx-chat-root";
 
 pub(super) fn bind(ctx: &egui::Context, cwd: &Path) {
-    ctx.data_mut(|data| data.insert_temp(ROOT.into(), Arc::new(cwd.to_path_buf())));
+    ctx.data_mut(|data| data.insert_temp(egui::Id::unique(ROOT), Arc::new(cwd.to_path_buf())));
 }
 pub(super) fn take(ctx: &egui::Context) -> Option<Action> {
     ctx.data_mut(|data| {
-        data.remove::<Arc<PathBuf>>(ROOT.into());
-        let action = data.get_temp::<Action>(ACTION.into());
-        data.remove::<Action>(ACTION.into());
+        data.remove::<Arc<PathBuf>>(egui::Id::unique(ROOT));
+        let action = data.get_temp::<Action>(egui::Id::unique(ACTION));
+        data.remove::<Action>(egui::Id::unique(ACTION));
         action
     })
 }
 fn open(ctx: &egui::Context, action: Action) {
-    ctx.data_mut(|data| data.insert_temp(ACTION.into(), action));
+    ctx.data_mut(|data| data.insert_temp(egui::Id::unique(ACTION), action));
     ctx.request_repaint();
 }
 fn hover(ui: &mut egui::Ui, target: &Target) {
-    let Some(root) = ui.data(|data| data.get_temp::<Arc<PathBuf>>(ROOT.into())) else {
+    let Some(root) = ui.data(|data| data.get_temp::<Arc<PathBuf>>(egui::Id::unique(ROOT))) else {
         return;
     };
-    let key = egui::Id::new(("source-hover", &root, &target.file, target.line));
+    let key = egui::Id::unique(("source-hover", &root, &target.file, target.line));
     type Cache = (egui::Id, Instant, Arc<OnceLock<String>>);
     let (result, start) = ui.data_mut(|data| {
-        let id = egui::Id::new("last-source-hover");
+        let id = egui::Id::unique("last-source-hover");
         if let Some((cached, at, value)) = data.get_temp::<Cache>(id)
             && cached == key
             && at.elapsed().as_secs() < 15
@@ -122,7 +122,7 @@ fn interact(response: egui::Response, target: &Target) {
         ] {
             if ui.button(label).clicked() {
                 open(ui.ctx(), action);
-                ui.close_menu();
+                ui.close();
             }
         }
     });
@@ -172,12 +172,16 @@ impl egui::cache::ComputerMut<(&str, &[Span]), Arc<[Span]>> for PathFinder {
 
 pub(super) fn paragraph(ui: &mut egui::Ui, mut job: LayoutJob, spans: Vec<Span>) {
     let hits = ui.memory_mut(|m| {
-        if m.data.get_temp::<Arc<PathBuf>>(ROOT.into()).is_none() {
+        if m.data
+            .get_temp::<Arc<PathBuf>>(egui::Id::unique(ROOT))
+            .is_none()
+        {
             return Arc::default();
         }
         m.caches
             .cache::<PathCache>()
             .get((job.text.as_str(), spans.as_slice()))
+            .clone()
     });
     if hits.is_empty() {
         ui.add(egui::Label::new(job).wrap().selectable(true));
@@ -186,16 +190,17 @@ pub(super) fn paragraph(ui: &mut egui::Ui, mut job: LayoutJob, spans: Vec<Span>)
     let sections = std::mem::take(&mut job.sections);
     for mut s in sections {
         for (hit, _) in hits.iter() {
-            if hit.end <= s.byte_range.start || hit.start >= s.byte_range.end {
+            let (start, end) = (ByteIndex(hit.start), ByteIndex(hit.end));
+            if end <= s.byte_range.start || start >= s.byte_range.end {
                 continue;
             }
-            if hit.start > s.byte_range.start {
+            if start > s.byte_range.start {
                 let mut prefix = s.clone();
-                prefix.byte_range.end = hit.start;
+                prefix.byte_range.end = start;
                 job.sections.push(prefix);
             }
             let mut part = s.clone();
-            part.byte_range = hit.start.max(s.byte_range.start)..hit.end.min(s.byte_range.end);
+            part.byte_range = start.max(s.byte_range.start)..end.min(s.byte_range.end);
             part.format.color = ACCENT;
             part.format.underline = egui::Stroke::new(1_f32, ACCENT);
             s.byte_range.start = part.byte_range.end;
@@ -206,7 +211,7 @@ pub(super) fn paragraph(ui: &mut egui::Ui, mut job: LayoutJob, spans: Vec<Span>)
         }
     }
     job.wrap.max_width = ui.available_width();
-    let galley = ui.fonts(|fonts| fonts.layout_job(job));
+    let galley = ui.fonts_mut(|fonts| fonts.layout_job(job));
     let response = ui.add(
         egui::Label::new(galley.clone())
             .selectable(true)
@@ -217,11 +222,11 @@ pub(super) fn paragraph(ui: &mut egui::Ui, mut job: LayoutJob, spans: Vec<Span>)
     }
     let id = response.id.with("target");
     if let Some(pos) = response.hover_pos() {
-        let cursor = galley.cursor_from_pos(pos - response.rect.min).ccursor;
+        let cursor = galley.cursor_from_pos(pos - response.rect.min);
         let text = galley.text();
         let index = text
             .char_indices()
-            .nth(cursor.index)
+            .nth(cursor.index.0)
             .map_or(text.len(), |(i, _)| i);
         if let Some((_, target)) = hits
             .iter()
@@ -345,15 +350,16 @@ mod tests {
             let ctx = egui::Context::default();
             apply(&ctx);
             let render = |events| {
-                ctx.run(
+                test_frame(
+                    &ctx,
                     egui::RawInput {
                         events,
                         ..Default::default()
                     },
-                    |ctx| {
-                        bind(ctx, Path::new("."));
+                    |ui| {
+                        bind(ui.ctx(), Path::new("."));
                         egui::CentralPanel::default()
-                            .show(ctx, |ui| messages::rich_text(ui, message));
+                            .show(ui, |ui| messages::rich_text(ui, message));
                     },
                 )
             };

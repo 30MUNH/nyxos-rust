@@ -7,7 +7,7 @@ const GAP: f32 = 12.;
 const RECENT: Duration = Duration::from_secs(45);
 
 fn key(log: &AgentLog) -> egui::Id {
-    egui::Id::new(("agent-log", log.session, log.turn, &log.remote))
+    egui::Id::unique(("agent-log", log.session, log.turn, &log.remote))
 }
 
 fn clock(secs: u64) -> String {
@@ -15,7 +15,8 @@ fn clock(secs: u64) -> String {
 }
 
 impl Desktop {
-    pub(super) fn agent_strip(&mut self, ctx: &egui::Context) {
+    pub(super) fn agent_strip(&mut self, root: &mut egui::Ui) {
+        let ctx = &root.ctx().clone();
         let logs = &mut self.engine.agents.logs;
         // Leave an opened result in place, including when a short job finishes
         // between two frames. Hide idle UI entirely once the last result ages out.
@@ -35,14 +36,14 @@ impl Desktop {
             self.agent_offset = 0;
             return;
         }
-        egui::TopBottomPanel::top("agent-strip")
-            .exact_height(50.)
+        egui::Panel::top("agent-strip")
+            .exact_size(50.)
             .frame(
                 egui::Frame::NONE
                     .fill(PANEL)
                     .inner_margin(egui::Margin::symmetric(16, 8)),
             )
-            .show(ctx, |ui| {
+            .show(root, |ui| {
                 ui.horizontal_centered(|ui| {
                     ui.spacing_mut().item_spacing.x = 8.;
                     if ui.available_width() >= 610.
@@ -243,13 +244,14 @@ fn card(
     };
     ui.add(egui::Label::new(RichText::new(task).size(13.).color(SECONDARY)).truncate())
         .on_hover_text(task);
+    let jump = ui.make_persistent_id("jump");
     let scroll_height = (height - ui.min_rect().height() - 60.).max(42.);
     let scroll = egui::Frame::NONE
         .fill(PANEL)
         .corner_radius(9.)
         .inner_margin(9)
         .show(ui, |ui| {
-            egui::ScrollArea::vertical()
+            jump_scroll(ui, jump, egui::ScrollArea::vertical())
                 .id_salt("steps")
                 .stick_to_bottom(true)
                 .auto_shrink([false, false])
@@ -258,7 +260,8 @@ fn card(
                 .show(ui, |ui| timeline(ui, log, live))
         })
         .inner;
-    let below = scroll.content_size.y - scroll.inner_rect.height() - scroll.state.offset.y;
+    let below =
+        scroll.content_size.y - scroll.inner_rect.height() - scroll.state.clamped_offset().y;
     ui.horizontal(|ui| {
         let color = status_color(Some(&log.status));
         ui.add_space(2.);
@@ -300,9 +303,8 @@ fn card(
                     .button(ui, t!("Go to latest line", "Về dòng mới nhất"), false)
                     .clicked()
             {
-                let mut state = scroll.state;
-                state.offset.y += below;
-                state.store(ui.ctx(), scroll.id);
+                let bottom = scroll.content_size.y - scroll.inner_rect.height();
+                ui.data_mut(|d| d.insert_temp(jump, bottom));
                 ui.ctx().request_repaint();
             }
         });
