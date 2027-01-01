@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.3
+
+- **Open IDE** works on Windows when the editor is only on PATH as a `.cmd` launcher, as VS Code is by default.
+- File suggestions in a folder outside Git leave out `node_modules` and nested hidden folders on Windows.
+- **Close** from the taskbar works while the window is minimized.
+- The benchmark stops if a result is missing instead of pairing timings from different trials.
+- The interface uses egui and eframe 0.38. Button text and some fields are slightly larger.
+
 ## 0.1.2
 
 - Agents that speak the Agent Client Protocol join chats, the 3D office, teams and workflows, with approvals in NyxOS. **AI connections** offers a one-click entry for each of 23 known CLIs it finds, such as Gemini, Copilot, Cursor, OpenCode, Grok, Qwen Code and Goose. You can add others by hand.
