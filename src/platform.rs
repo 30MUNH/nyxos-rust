@@ -135,11 +135,36 @@ pub fn command(name: &str) -> Command {
     cmd
 }
 
+/// Editors such as VS Code put only a `.cmd` launcher on PATH on Windows.
+pub fn editor(name: &str) -> Command {
+    let mut cmd = Command::new(script(name).unwrap_or_else(|| tool(name)));
+    configure(&mut cmd);
+    cmd
+}
+
 pub fn configure(_cmd: &mut Command) {
     #[cfg(windows)]
     _cmd.creation_flags(CREATE_NO_WINDOW);
     #[cfg(target_os = "macos")]
     if let Ok(path) = env::join_paths(search_dirs()) {
         _cmd.env("PATH", path);
+    }
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cmd_launchers_receive_paths_with_spaces() {
+        let temp = tempfile::tempdir().unwrap();
+        let launcher = temp.path().join("my editor.cmd");
+        std::fs::write(&launcher, "@echo off\r\necho %*\r\n").unwrap();
+        let out = editor(launcher.with_extension("").to_str().unwrap())
+            .args(["--goto", r"C:\dự án\a & b.rs:3"])
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(text.contains(r#"a & b.rs:3""#), "{text}");
     }
 }

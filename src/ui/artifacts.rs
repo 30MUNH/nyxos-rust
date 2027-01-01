@@ -509,7 +509,7 @@ impl Desktop {
                     crate::platform::configure(&mut cmd);
                     cmd
                 } else {
-                    crate::platform::command(editor)
+                    crate::platform::editor(editor)
                 };
                 let name = exe.file_stem().and_then(|s| s.to_str()).unwrap_or(editor);
                 if matches!(

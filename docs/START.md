@@ -65,9 +65,3 @@ Open the chat or **Ctrl+J → Needs attention** to see the service and the cause
 | Linux x64 | Main development platform. The CI workflow is set up to check formatting, Clippy, all tests and WebGL. |
 | Windows 11 x64 | Automated tests, packaging, and use of the real window with Codex CLI. |
 | macOS | A packaging workflow exists. No results from a real machine have been published. |
-
-Remaining problems on Windows:
-
-- **Open IDE** reports a missing program if VS Code is only available as `code.cmd`.
-- File suggestions in a folder outside Git may include `node_modules` and deeply nested hidden folders.
-- **Close** from the taskbar has no effect while the window is minimized. Restore the window first.

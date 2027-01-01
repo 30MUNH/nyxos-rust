@@ -57,6 +57,22 @@ fn files_snapshot_and_tamper() {
     fs::write(store.dir.join(format!("files/{}.txt", f.digest)), "corrupt").unwrap();
     assert!(context::message(&store.dir, "check", &[f]).is_err());
 }
+
+#[test]
+fn suggestions_outside_git_skip_dependencies_and_hidden_folders() {
+    let d = tempfile::tempdir().unwrap();
+    for dir in ["app/node_modules/pkg", "app/src/.cache/deep", "app/src/ui"] {
+        std::fs::create_dir_all(d.path().join(dir)).unwrap();
+        std::fs::write(d.path().join(dir).join("file.js"), "").unwrap();
+    }
+    let mut found = nyxos_rust::context::mentions(d.path());
+    found.sort();
+    assert_eq!(
+        found,
+        ["app", "app/src", "app/src/ui", "app/src/ui/file.js"]
+    );
+}
+
 #[test]
 fn counters_are_conservative() {
     let mut c = Counter::new(None, true);

@@ -775,7 +775,7 @@ fn filename(header: &str) -> &str {
 pub(super) fn open_code(path: &std::path::Path) {
     let path = path.to_owned();
     std::thread::spawn(move || {
-        let _ = crate::platform::command("code")
+        let _ = crate::platform::editor("code")
             .arg("--reuse-window")
             .arg(path)
             .status();

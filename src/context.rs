@@ -158,14 +158,22 @@ pub fn mentions(cwd: &Path) -> Vec<String> {
         if let Ok(list) = dir.read_dir() {
             for ent in list.flatten() {
                 let path = ent.path();
-                let rel = path.strip_prefix(cwd).unwrap_or(&path).to_string_lossy();
-                if !allowed(&rel) || path.is_symlink() {
+                let mut rel = path
+                    .strip_prefix(cwd)
+                    .unwrap_or(&path)
+                    .to_string_lossy()
+                    .into_owned();
+                // Git lists paths with `/` on every system.
+                if cfg!(windows) {
+                    rel = rel.replace('\\', "/");
+                }
+                if !allowed(&rel) || crate::platform::is_link(&path) {
                     continue;
                 }
                 if path.is_dir() {
                     todo.push(path.clone());
                 }
-                paths.push(rel.to_string());
+                paths.push(rel);
                 if paths.len() >= 5000 {
                     return paths;
                 }
