@@ -55,6 +55,9 @@ pub struct Connector {
     pub models: Vec<String>,
     pub enabled: bool,
     pub writes: bool,
+    /// Start arguments of an Agent Client Protocol CLI. `None` is a NYX JSONL adapter.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub acp: Option<Vec<String>>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]

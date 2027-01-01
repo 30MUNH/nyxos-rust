@@ -771,11 +771,12 @@ impl Engine {
             return;
         }
         let session = &self.sessions[i];
-        if !ok || session.parent.is_some() || session.turns[turn].transport != "app-server" {
+        let kept = &session.turns[turn].transport;
+        if !ok || session.parent.is_some() || !(kept == "app-server" || kept.starts_with("acp/")) {
             self.close_worker(id);
             return;
         }
-        // Keep one warm top-level Codex connection alongside all active sessions.
+        // Keep one warm top-level Codex or ACP connection alongside all active sessions.
         let idle: Vec<_> = self
             .workers
             .keys()
@@ -1018,6 +1019,26 @@ impl Engine {
                     self.save(i);
                 }
                 Event::Diff(diff) => t.diff = diff,
+                Event::Models(mut models) => {
+                    // A role stores the model, so keep only names that a role accepts.
+                    let mut role = s.role.clone();
+                    models.retain(|m| {
+                        role.model.clone_from(m);
+                        role.valid()
+                    });
+                    models.truncate(300);
+                    let engine = s.role.engine;
+                    if let Some(c) = self
+                        .settings
+                        .connectors
+                        .iter_mut()
+                        .find(|c| Provider::Plugin(c.id) == engine)
+                        && c.models != models
+                    {
+                        c.models = models;
+                        self.save_config();
+                    }
+                }
                 Event::Bound(id) => t.turn_id = Some(id),
                 Event::Steered(result) => {
                     if let Some(text) = self.steering.remove(&session) {
@@ -1086,18 +1107,9 @@ impl Engine {
                 Event::Check(cmd, ok) => {
                     if !t.required_test.is_empty() {
                         let expected = &t.required_test;
-                        let wrapped = [
-                            "/bin/bash -lc ",
-                            "/bin/sh -c ",
-                            "bash -lc ",
-                            "/bin/zsh -lc ",
-                        ]
-                        .iter()
-                        .any(|prefix| {
-                            cmd.strip_prefix(prefix)
-                                .is_some_and(|arg| arg == format!("'{expected}'"))
-                        });
-                        if cmd == *expected || wrapped {
+                        if cmd == *expected
+                            || protocol::script(&cmd).is_some_and(|s| s == *expected)
+                        {
                             t.checks.insert(expected.clone(), ok);
                         }
                     }

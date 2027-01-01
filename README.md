@@ -20,7 +20,7 @@
 
 ![The NyxOS office with a backend agent working and a list of sample sessions](docs/images/office.png)
 
-NyxOS works with Codex CLI, Claude Code, OpenAI-compatible chat servers and your own adapters. It is written in Rust with egui and OpenGL. The interface is in **English** (default) and **Vietnamese**. Change it at the top of the first-run screen or in **Settings**.
+NyxOS works with Codex CLI, Claude Code, agents that speak the Agent Client Protocol (Gemini, Copilot, Cursor, OpenCode and others), OpenAI-compatible chat servers and your own adapters. It is written in Rust with egui and OpenGL. The interface is in **English** (default) and **Vietnamese**. Change it at the top of the first-run screen or in **Settings**.
 
 ## Install the desktop build
 
@@ -96,9 +96,10 @@ This was one Windows machine and three short tasks. The comparison used `codex e
 | --- | --- |
 | Codex CLI | Use the CLI default, load the model list or enter an ID. |
 | Claude Code | Use the CLI default or enter a model ID your account supports. |
+| Gemini, Copilot, Cursor, OpenCode, Grok, Qwen Code, Goose and 16 more | Install the CLI and sign in, then click **Add** under **Ctrl+J → AI connections**. [List and limits](docs/USAGE.md#agent-client-protocol) |
 | Ollama and LM Studio | Start the server, choose **Use another model**, then **Get model list**. |
 | Gemini, OpenRouter and other OpenAI-compatible APIs | Pick a template or enter the base URL, the name of the environment variable holding the key, and a chat model ID. [API guide](SETUP.md#use-another-model) |
-| Your own AI program | Add an adapter under **Ctrl+J → AI connections**. [Protocol and Rust example](docs/USAGE.md#connect-more-ai) |
+| Your own AI program | Add it as an ACP agent or an adapter under **Ctrl+J → AI connections**. [Protocol and Rust example](docs/USAGE.md#connect-more-ai) |
 
 Each role can use a different provider. API models only receive and return text. Reading a project, running tools and editing files need a CLI or an adapter that supports them. Work you send uses your own provider account and limits.
 
@@ -108,6 +109,8 @@ Each role can use a different provider. API models only receive and return text.
 | --- | --- |
 | See what an agent is doing | Click its bubble in the office to open the steps and log. |
 | Keep chat beside the office | Click **Split** and drag the divider. [Screenshot](docs/images/split.png) |
+| Ship with proof | In the diff panel, **Commit and pull request** runs your test on the reviewed code, commits only that diff and adds the result to the pull request. [How it works](docs/USAGE.md#commit-and-pull-request) |
+| Run any other agent CLI | **Layout → Chat + Terminal** opens a full terminal and lists the agent CLIs it finds, out of 46 it knows. |
 | Read and quote code | Click a path in chat or press **Ctrl+P**, then select lines and add them to your draft. [Code viewer](docs/USAGE.md#read-code-beside-the-chat) |
 | Track AI usage | **Ctrl+J → Limits and costs** shows quota, credit, budgets and cost per successful turn. [Where the numbers come from](docs/USAGE.md#limits-and-costs) |
 | Run work in parallel | **Ctrl+J → Workflows** sets dependencies and keeps changes in Git worktrees for review. [Create a workflow](docs/USAGE.md#multi-agent-workflows) |
@@ -115,7 +118,7 @@ Each role can use a different provider. API models only receive and return text.
 
 ## Status
 
-Version 0.1.0 is experimental and developed mainly on Linux. On Windows, the built-in terminal does not work yet. [Platform support and known issues](docs/START.md#platform-support-and-known-issues) · [Changelog](CHANGELOG.md)
+Version 0.1.2 is experimental and developed mainly on Linux. [Platform support and known issues](docs/START.md#platform-support-and-known-issues) · [Changelog](CHANGELOG.md)
 
 ## Contributing
 
