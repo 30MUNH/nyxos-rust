@@ -11,6 +11,9 @@ import sys, tempfile, threading, time
 from datetime import date
 from pathlib import Path
 
+if sys.version_info < (3, 10):
+    sys.exit("The benchmark needs Python 3.10 or later.")
+
 import psutil
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -95,6 +98,8 @@ def stream(cmd, cwd, samples):
 def direct(kind, cli, a, cwd, tasks, expected, samples):
     thread, seen, rows = None, {"input": 0, "cached": 0, "output": 0}, []
     for task in tasks:
+        if rows and not thread:
+            sys.exit(f"{kind}: no session ID, so {task} cannot continue the session")
         answer, usage, wall, model = "", None, None, a.model
         if kind == "codex":
             cmd = [cli, "exec", "--json", "--skip-git-repo-check", "--sandbox", "workspace-write",
@@ -233,7 +238,10 @@ if __name__ == "__main__":
     a = ap.parse_args()
     if a.mode in ("codex", "claude") and not (a.model and a.cli and a.cli.is_file()):
         ap.error("--cli and --model are required so both sides match")
-    a.trials = a.trials or {"overhead": 200, "app": 10}.get(a.mode, 5)
+    if a.trials is None:
+        a.trials = {"overhead": 200, "app": 10}.get(a.mode, 5)
+    elif a.trials < 1:
+        ap.error("--trials must be at least 1")
     needed = APP if a.mode == "app" else BENCH
     if not needed.exists():
         sys.exit("Build first: cargo build --release --locked --bin nyxos-rust --example bench")

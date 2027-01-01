@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The benchmark rejects `--trials` below 1, stops before a follow-up when the session ID is missing, and asks for Python 3.10 or later.
+- The packaging check fails if the restarted app does not replace its metrics export.
+
 ## 0.1.3
 
 - **Open IDE** works on Windows when the editor is only on PATH as a `.cmd` launcher, as VS Code is by default.

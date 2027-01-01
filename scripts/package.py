@@ -101,11 +101,14 @@ def smoke(exe, scratch):
     profile = scratch / "test profile"
     env = dict(os.environ, NYX_DATA_DIR=str(profile), NYX_PRIVATE_AGENTS_DIR=str(scratch / "empty"))
     # Reopen the same profile to exercise locking and atomic replacement.
+    metrics = profile / "metrics.json"
     for _ in range(2):
         run(exe, "--metrics", env=env, timeout=30)
-        rows = json.loads((profile / "metrics.json").read_bytes())
+        rows = json.loads(metrics.read_bytes())
         if rows != []:
             raise RuntimeError("Expected an empty metrics export in the temporary profile")
+        # The next run must replace this, not leave the old file in place.
+        metrics.write_text("[0]")
 
 
 def archive(system, folder, scratch):

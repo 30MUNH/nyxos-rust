@@ -75,7 +75,7 @@ A sample adapter answers immediately, with no network or model. There are 200 pa
 
 ## Reproduce
 
-You need Python 3.9 or later, `psutil`, Git and a CLI that is signed in. The last two commands use your provider quota.
+You need Python 3.10 or later, `psutil`, Git and a CLI that is signed in. The last two commands use your provider quota.
 
 ```bash
 pip install psutil
