@@ -98,6 +98,7 @@ fn overhead(pairs: usize) -> Result<()> {
         models: vec!["bench/echo".into()],
         enabled: true,
         writes: false,
+        acp: None,
     });
     let mut role = roster().remove(0);
     role.engine = Provider::Plugin(name);

@@ -79,6 +79,7 @@ echo '{"type":"done","cost_usd":0.123,"usage":{"input_tokens":10,"cached_input_t
             models: vec!["local/test".into()],
             enabled: true,
             writes: true,
+            acp: None,
         });
         let mut r = roster().remove(1);
         r.engine = Provider::Plugin(id);

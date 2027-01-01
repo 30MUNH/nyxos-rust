@@ -261,6 +261,8 @@ pub(crate) fn import(store: &Store, cfg: &mut Settings, sessions: &mut Vec<Sessi
 
 impl Snapshot {
     pub fn file(&self, data: &Path) -> Result<PathBuf> {
+        // Windows may pass a short name such as RUNNER~1. Compare full names.
+        let data = crate::platform::canonicalize(data)?;
         let dir = data
             .join("imported")
             .join(self.engine.label().to_lowercase());

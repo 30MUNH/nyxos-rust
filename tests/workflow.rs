@@ -440,6 +440,216 @@ fn claude_cli() {
     );
 }
 
+/// A deterministic Agent Client Protocol agent. Its files are in the session folder.
+fn acp_agent() {
+    let say = |v: Value| println!("{v}");
+    let log = |line: &str| {
+        use io::Write;
+        let mut f = fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open("acp.log")
+            .unwrap();
+        writeln!(f, "{line}").unwrap();
+    };
+    let update =
+        |u: Value| say(json!({"method":"session/update","params":{"sessionId":"s1","update":u}}));
+    let text =
+        |t: &str| json!({"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":t}});
+    let mut lines = io::stdin().lock().lines();
+    let mut next =
+        || -> Option<Value> { Some(serde_json::from_str(&lines.next()?.ok()?).unwrap()) };
+    while let Some(m) = next() {
+        let id = &m["id"];
+        let p = &m["params"];
+        let method = m["method"].as_str().unwrap();
+        log(method);
+        match method {
+            "initialize" => {
+                assert_eq!(p["clientCapabilities"]["terminal"], false);
+                say(
+                    json!({"id":id,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true}}}),
+                );
+            }
+            "session/new" if std::path::Path::new("logged-out").exists() => {
+                say(json!({"id":id,"error":{"code":-32000,"message":"private-diagnostic"}}))
+            }
+            "session/new" | "session/load" => {
+                if method == "session/load" {
+                    assert_eq!(p["sessionId"], "s1");
+                    update(text("old history"));
+                }
+                say(json!({"id":id,"result":{"sessionId":"s1","configOptions":[
+                    {"id":"m","category":"model","type":"select","currentValue":"big/one","options":[
+                        {"group":"g","options":[{"value":"small","name":"S"},{"value":"big/one","name":"B"},{"value":"not valid!","name":"X"}]}]},
+                    {"id":"mode","category":"mode","type":"select","currentValue":"code","options":[
+                        {"value":"code","name":"Code"},{"value":"plan","name":"Plan"}]}]}}));
+            }
+            "session/set_config_option" => {
+                log(&format!("{}={}", p["configId"], p["value"]));
+                say(json!({"id":id,"result":{"configOptions":[]}}));
+            }
+            "session/prompt" => {
+                let prompt = p["prompt"][0]["text"].as_str().unwrap();
+                if prompt.contains("wait") {
+                    let cancel = next().unwrap();
+                    assert_eq!(cancel["method"], "session/cancel");
+                    log("cancelled");
+                    say(json!({"id":id,"result":{"stopReason":"cancelled"}}));
+                    continue;
+                }
+                // A method that NyxOS does not offer must get an error, not silence.
+                say(json!({"id":"fs","method":"fs/read_text_file","params":{}}));
+                assert_eq!(next().unwrap()["error"]["code"], -32601);
+                update(text("Let me "));
+                update(text("check."));
+                update(
+                    json!({"sessionUpdate":"tool_call","toolCallId":"t1","title":"Run","kind":"execute","status":"pending","rawInput":{"command":"cargo test"}}),
+                );
+                say(
+                    json!({"id":9,"method":"session/request_permission","params":{"sessionId":"s1",
+                    "toolCall":{"toolCallId":"t1"},"options":[
+                        {"optionId":"always","name":"Always","kind":"allow_always"},
+                        {"optionId":"once","name":"Once","kind":"allow_once"},
+                        {"optionId":"no","name":"No","kind":"reject_once"}]}}),
+                );
+                let choice = next().unwrap();
+                assert_eq!(choice["id"], 9);
+                let choice = choice["result"]["outcome"]["optionId"]
+                    .as_str()
+                    .unwrap()
+                    .to_owned();
+                log(&choice);
+                let done = if choice != "once" {
+                    json!({"sessionUpdate":"tool_call_update","toolCallId":"t1","status":"failed"})
+                } else if prompt.contains("no-code") {
+                    json!({"sessionUpdate":"tool_call_update","toolCallId":"t1","status":"completed"})
+                } else {
+                    json!({"sessionUpdate":"tool_call_update","toolCallId":"t1","status":"completed","rawOutput":{"exitCode":0,"output":"2 passed"}})
+                };
+                update(done);
+                update(
+                    json!({"sessionUpdate":"usage_update","used":50,"size":200,"cost":{"amount":0.5,"currency":"USD"}}),
+                );
+                update(text("All "));
+                update(text("done"));
+                say(json!({"id":id,"result":{"stopReason":"end_turn"}}));
+            }
+            other => panic!("{other}"),
+        }
+    }
+}
+
+fn acp() {
+    use nyxos_rust::model::{Connector, ConnectorId};
+    let root = tempfile::tempdir().unwrap();
+    let project = root.path().join("project");
+    fs::create_dir(&project).unwrap();
+    let exe = std::env::current_exe().unwrap();
+    let open = || Engine::open(root.path().join("data"), exe.clone()).unwrap();
+    let log = || fs::read_to_string(project.join("acp.log")).unwrap_or_default();
+    let idle = |e: &Engine| e.timers.is_empty();
+    let name = ConnectorId::try_from("fake".to_owned()).unwrap();
+    let mut role = roster().remove(0);
+    role.engine = Provider::Plugin(name);
+    role.model.clear();
+    role.effort.clear();
+    role.read_only = false;
+    // Most agents come from npm, which installs a `.cmd` file on Windows.
+    let agent = if cfg!(windows) {
+        let path = root.path().join("agent.cmd");
+        fs::write(&path, format!("@\"{}\" %*\r\n", exe.display())).unwrap();
+        path
+    } else {
+        exe.clone()
+    };
+    let mut e = open();
+    e.settings.connectors.push(Connector {
+        id: name,
+        executable: agent,
+        models: vec![],
+        enabled: true,
+        writes: true,
+        acp: Some(vec!["acp".into()]),
+    });
+    e.save_config();
+    let id = e.create(Some(&project), role.clone(), None).unwrap();
+    let send = |e: &mut Engine, prompt: &str| {
+        e.enqueue(id, prompt.into(), vec![]).unwrap();
+        e.sessions[0].turns.last_mut().unwrap().required_test = "cargo test".into();
+    };
+
+    // Approve once. The exit code proves the required test.
+    send(&mut e, "one");
+    until(&mut e, |e| !e.pending.is_empty());
+    assert!(e.pending[0].request.detail.contains("cargo test"));
+    e.decide(0, true).unwrap();
+    until(&mut e, idle);
+    let turn = &e.sessions[0].turns[0];
+    assert_eq!((&turn.status, turn.answer()), (&Status::Done, "All done"));
+    assert_eq!(turn.checks.get("cargo test"), Some(&true));
+    assert_eq!(turn.cost.unwrap().usd, 0.5);
+    assert!(
+        turn.entries
+            .iter()
+            .any(|e| e.kind == "commentary" && e.text == "Let me check.")
+    );
+    assert!(
+        turn.entries
+            .iter()
+            .any(|e| e.kind == "tool" && e.text.contains("2 passed"))
+    );
+    assert_eq!(e.settings.connectors[0].models, ["big/one", "small"]);
+
+    // The next turn keeps the same process. Completion without a code proves nothing.
+    send(&mut e, "no-code");
+    until(&mut e, |e| !e.pending.is_empty());
+    e.decide(0, true).unwrap();
+    until(&mut e, idle);
+    assert!(e.sessions[0].turns[1].checks.is_empty());
+    assert_eq!(log().matches("initialize").count(), 1);
+
+    // After a restart the conversation is loaded, and its replay is not shown again.
+    drop(e);
+    let mut e = open();
+    send(&mut e, "three");
+    until(&mut e, |e| !e.pending.is_empty());
+    e.decide(0, false).unwrap();
+    until(&mut e, idle);
+    let turn = &e.sessions[0].turns[2];
+    assert_eq!(turn.answer(), "All done");
+    assert!(!turn.entries.iter().any(|e| e.text.contains("old history")));
+    assert_eq!(turn.checks.get("cargo test"), Some(&false));
+    assert!(log().contains("session/load") && log().lines().any(|l| l == "no"));
+
+    // Stopping tells the agent before its process ends.
+    send(&mut e, "wait");
+    until(&mut e, |_| log().matches("session/prompt").count() == 4);
+    e.stop(id, false);
+    until(&mut e, idle);
+    assert_eq!(e.sessions[0].turns[3].status, Status::Stopped);
+    assert!(log().contains("cancelled"));
+
+    // A read-only role uses plan mode. Its command is rejected without asking.
+    role.read_only = true;
+    role.model = "small".into();
+    let reader = e.create(Some(&project), role.clone(), None).unwrap();
+    e.enqueue(reader, "read".into(), vec![]).unwrap();
+    until(&mut e, idle);
+    assert!(e.pending.is_empty());
+    assert!(log().contains("\"mode\"=\"plan\"") && log().contains("\"m\"=\"small\""));
+    assert_eq!(log().lines().filter(|l| *l == "no").count(), 2);
+
+    fs::write(project.join("logged-out"), "").unwrap();
+    let out = e.create(Some(&project), role, None).unwrap();
+    e.enqueue(out, "hello".into(), vec![]).unwrap();
+    until(&mut e, idle);
+    let turn = &e.sessions.iter().find(|s| s.id == out).unwrap().turns[0];
+    assert_eq!(turn.access_issue(), Some(AccessIssue::Login));
+    assert!(!turn.answer().contains("private-diagnostic"));
+    println!("ok · ACP approval, checks, restore, stop, read-only and sign-in");
+}
+
 fn access_errors() {
     for (marker, provider, issue, command) in [
         (
@@ -624,6 +834,7 @@ fn main() {
     match std::env::args().nth(1).as_deref() {
         Some("app-server") => return server(),
         Some("-p") => return claude_cli(),
+        Some("acp") => return acp_agent(),
         Some("imported") => return imported(),
         Some("exec") => {
             let args = std::env::args().collect::<Vec<_>>();
@@ -644,6 +855,7 @@ fn main() {
         }
         _ => {}
     }
+    acp();
     let mock = std::env::current_exe().unwrap();
     assert!(
         std::process::Command::new(&mock)
