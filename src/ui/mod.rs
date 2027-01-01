@@ -19,6 +19,7 @@ mod panels;
 mod recovery;
 mod review;
 mod setup;
+mod shell;
 mod source;
 use desk::{Desk, Page};
 mod icons;
@@ -526,8 +527,9 @@ fn filter_ime_repeats(events: &mut Vec<egui::Event>, disabled: &mut bool) {
 }
 
 impl eframe::App for Desktop {
-    fn raw_input_hook(&mut self, _: &egui::Context, input: &mut egui::RawInput) {
+    fn raw_input_hook(&mut self, ctx: &egui::Context, input: &mut egui::RawInput) {
         filter_ime_repeats(&mut input.events, &mut self.ime_disabled);
+        shell::capture(ctx, input, &mut self.panels.keys);
     }
 
     fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {

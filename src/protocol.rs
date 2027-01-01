@@ -18,6 +18,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod acp;
 mod api_chat;
 mod claude;
 mod plugin;
@@ -115,6 +116,7 @@ impl Request {
             return claude::response(request_id, result);
         }
         match self.method.as_str() {
+            "session/request_permission" => acp::decision(p, ok),
             "execCommandApproval" | "applyPatchApproval" => {
                 json!({"decision":if ok{"approved"}else{"denied"}})
             }
@@ -145,6 +147,8 @@ pub enum Event {
     Bound(String),
     Worktree(PathBuf, crate::model::Worktree),
     Diff(String),
+    /// Models that the agent offers, starting with its default.
+    Models(Vec<String>),
     Steered(Result<(), String>),
     Agent(String, Activity),
     Revision(String),
@@ -373,19 +377,30 @@ fn model_list(exe: &Path, cwd: &Path) -> Result<Vec<String>> {
     list.dedup();
     Ok(list)
 }
+// Codex reports the shell's argv as one POSIX-quoted string, on Windows too:
+// "C:\\...\\powershell.exe" -Command 'cargo test'
+pub(crate) fn script(command: &str) -> Option<String> {
+    let mut argv = shell_words::split(command).ok()?;
+    let script = argv.pop()?;
+    let (shell, flags) = argv.split_first()?;
+    let shell = shell.rsplit(['/', '\\']).next()?.to_ascii_lowercase();
+    let flags: Vec<_> = flags.iter().map(|f| f.to_ascii_lowercase()).collect();
+    let flags: Vec<_> = flags.iter().map(String::as_str).collect();
+    matches!(
+        (shell.trim_end_matches(".exe"), &flags[..]),
+        ("bash" | "sh" | "zsh", ["-c" | "-lc"])
+            | (
+                "powershell" | "pwsh",
+                ["-command"] | ["-noprofile", "-command"]
+            )
+            | ("cmd", ["/c"])
+    )
+    .then_some(script)
+}
 // Only classify explicit tool events, never the user prompt or assistant prose.
 fn command_work(command: &str) -> Work {
-    let command = [
-        "/bin/bash -lc ",
-        "/usr/bin/bash -lc ",
-        "/bin/sh -c ",
-        "bash -lc ",
-        "/bin/zsh -lc ",
-    ]
-    .iter()
-    .find_map(|prefix| command.strip_prefix(prefix))
-    .and_then(|arg| arg.strip_prefix('\'')?.strip_suffix('\''))
-    .unwrap_or(command);
+    let inner = script(command);
+    let command = inner.as_deref().unwrap_or(command);
     if command.contains(['|', ';', '&', '\n']) {
         return Work::General;
     }
@@ -1139,6 +1154,36 @@ pub fn executable() -> PathBuf {
 #[cfg(test)]
 mod work_tests {
     use super::*;
+    #[test]
+    fn script_reads_the_command_inside_each_shell() {
+        // PowerShell strings as Codex CLI 0.171.0 sent them on Windows.
+        let ps = r#""C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "#;
+        for (arg, expected) in [
+            ("'cargo test --lib'", "cargo test --lib"),
+            (r#""python -c 'print(1)'""#, "python -c 'print(1)'"),
+            (r#"'python -c "print(2)"'"#, r#"python -c "print(2)""#),
+            (r#""t --a 'a b' --b \"c d\"""#, r#"t --a 'a b' --b "c d""#),
+        ] {
+            for shell in [
+                ps,
+                "pwsh -NoProfile -Command ",
+                "/bin/bash -lc ",
+                "cmd.exe /c ",
+            ] {
+                assert_eq!(script(&format!("{shell}{arg}")).as_deref(), Some(expected));
+            }
+        }
+        assert_eq!(command_work(&format!("{ps}'cargo test'")), Work::Testing);
+        for other in [
+            "cargo test",
+            "echo -Command 'cargo test'",
+            "powershell -File 'cargo test'",
+            "bash -lc 'echo skip' 'cargo test'",
+            "bash -lc 'cargo test",
+        ] {
+            assert_eq!(script(other), None, "{other}");
+        }
+    }
     #[test]
     fn phase_requires_a_real_tool_and_tracks_overlapping_completions() {
         assert_eq!(command_work("echo cargo test"), Work::General);

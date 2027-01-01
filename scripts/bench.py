@@ -134,8 +134,12 @@ def direct(kind, cli, a, cwd, tasks, expected, samples):
 
 def nyxos(kind, a, cwd, tasks, expected, samples):
     cmd = [str(BENCH), "turns", kind, a.model, a.effort, *(PROMPTS[t] for t in tasks)]
+    events = list(stream(cmd, cwd, samples))
+    if len(events) != len(tasks):
+        sys.exit(f"nyxos {kind}: expected {len(tasks)} results for {', '.join(tasks)}, "
+                 f"got {len(events)}")
     rows = []
-    for (_, e), task in zip(stream(cmd, cwd, samples), tasks):
+    for (_, e), task in zip(events, tasks):
         if not e.get("usage"):
             sys.exit(f"nyxos {task}: {e.get('status')} {e.get('answer')}")
         rows.append(row(task, e["wall_ms"], e["usage"], e["answer"], expected, e["model"]))

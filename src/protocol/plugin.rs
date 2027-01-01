@@ -28,6 +28,9 @@ impl Runtime {
                 "Adapter chưa hỗ trợ nhập lịch sử"
             )
         );
+        if let Some(args) = &c.acp {
+            return self.acp(job, args, text, images);
+        }
         let mut child = Process::new(&c.executable, &[], &job.cwd)?;
         self.emit(Event::Process(child.pid()));
         let request = json!({"version":1,"type":"turn","provider":c.id,"thread":job.thread,

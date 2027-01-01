@@ -27,7 +27,7 @@ impl AccessIssue {
             Provider::Api(_) => tf!("Check or replace the key in {key_env}, then reopen NyxOS from the updated environment.", "Kiểm tra hoặc thay khóa trong biến {key_env}, rồi mở lại NyxOS từ môi trường đã cập nhật."
             ),
             Provider::Plugin(_) => {
-                t!("Sign in again or update the key in the adapter configuration.", "Đăng nhập lại hoặc cập nhật khóa trong cấu hình adapter.").into()
+                t!("Sign in with the agent's own CLI, or update the key in the adapter configuration.", "Đăng nhập bằng CLI của agent, hoặc cập nhật khóa trong cấu hình adapter.").into()
             }
             _ if self.key_problem() => {
                 t!("Check the API key used by the CLI, then reopen NyxOS.", "Kiểm tra khóa API dùng cho CLI rồi mở lại NyxOS.").into()

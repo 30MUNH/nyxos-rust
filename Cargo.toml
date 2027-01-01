@@ -1,6 +1,6 @@
 [package]
 name = "nyxos-rust"
-version = "0.1.0"
+version = "0.1.2"
 edition = "2024"
 license = "MIT"
 description = "Native desktop workspace for Codex CLI, Claude Code and custom agents with a 3D office, chat and Git worktrees."
@@ -37,6 +37,8 @@ pulldown-cmark = "0.13"
 base64 = "0.22"
 url = "2.5"
 getrandom = { version = "0.4", features = ["std"] }
+vt100 = "0.18"
+shell-words = "1"
 
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 sysinfo = { version = "0.37", default-features = false, features = ["system"] }
@@ -45,7 +47,7 @@ sysinfo = { version = "0.37", default-features = false, features = ["system"] }
 command-group = "5"
 dunce = "1"
 portable-pty = { version = "0.9", default-features = false }
-windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32_System_Threading"] }
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_Threading"] }
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"

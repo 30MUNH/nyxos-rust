@@ -1,11 +1,14 @@
 use super::*;
 use crate::project;
 
+/// The diff and the feature branch it is on.
+type Loaded = (String, Option<String>);
+
 #[derive(Default)]
 pub(super) struct Review {
     session: Option<u64>,
     slot: Option<usize>,
-    request: Option<Receiver<Result<String>>>,
+    request: Option<Receiver<Result<Loaded>>>,
     patch: String,
     file: usize,
     confirm: Option<bool>,
@@ -16,6 +19,292 @@ pub(super) struct Review {
     range: Option<(usize, usize)>,
     batch: Vec<String>,
     issue: String,
+    ship: Ship,
+}
+/// The commit and pull request form.
+#[derive(Default)]
+struct Ship {
+    branch: String,
+    title: String,
+    note: String,
+    test: String,
+    plain_cost: bool,
+    allow_secret: bool,
+    proof: Option<project::Proof>,
+    /// The diff in the latest commit made here.
+    shipped: Option<String>,
+    work: Option<Receiver<Result<Done>>>,
+    done: String,
+}
+enum Done {
+    Tested(project::Proof),
+    Committed(String, String),
+    Pushed(Option<String>),
+}
+fn branch_name(title: &str, id: u64) -> String {
+    let words: String = title
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() {
+                c.to_ascii_lowercase()
+            } else {
+                ' '
+            }
+        })
+        .collect();
+    let mut name = words
+        .split_whitespace()
+        .take(6)
+        .collect::<Vec<_>>()
+        .join("-");
+    name.truncate(40);
+    let name = name.trim_matches('-');
+    if name.is_empty() {
+        format!("nyxos/{id}")
+    } else {
+        format!("nyxos/{name}-{id}")
+    }
+}
+impl Ship {
+    fn fill(&mut self, s: &Session, branch: Option<String>) {
+        if self.title.is_empty() {
+            self.title = context::truncate(s.display().lines().next().unwrap_or_default(), 70);
+        }
+        if self.test.is_empty() {
+            let last = s.turns.iter().rev().find(|t| !t.required_test.is_empty());
+            self.test = last.map(|t| t.required_test.clone()).unwrap_or_default();
+        }
+        if let Some(branch) = branch {
+            self.branch = branch;
+        } else if self.branch.is_empty() {
+            self.branch = branch_name(&self.title, s.id);
+        }
+    }
+    /// What a reviewer can check. Only a test NyxOS ran on this diff counts.
+    fn evidence(&self, s: &Session, patch: &str) -> String {
+        let mut text = String::from(t!("### Evidence\n", "### Bằng chứng\n"));
+        match self.proof.as_ref().filter(|p| p.patch == patch) {
+            Some(p) if p.ok => text.push_str(&tf!(
+                "- [x] `{}` passed in {:.1} s. NyxOS ran it on exactly this code.",
+                "- [x] `{}` đã qua trong {:.1} giây. NyxOS tự chạy trên đúng mã này.",
+                p.command,
+                p.seconds
+            )),
+            Some(p) => text.push_str(&tf!(
+                "- [ ] `{}` failed on this diff.",
+                "- [ ] `{}` không qua trên diff này.",
+                p.command
+            )),
+            None => text.push_str(t!(
+                "- [ ] No test was run on this diff.",
+                "- [ ] Chưa chạy test nào trên diff này."
+            )),
+        }
+        text.push_str(&tf!(
+            "\n- Turns: {} ({})",
+            "\n- Số lượt: {} ({})",
+            s.turns.len(),
+            s.role.engine.label()
+        ));
+        let costs: Vec<_> = s.turns.iter().filter_map(|t| t.cost.as_ref()).collect();
+        if !self.plain_cost && !costs.is_empty() {
+            let usd: f64 = costs.iter().map(|c| c.usd).sum();
+            text.push_str(&tf!("\n- AI cost: ${usd:.2}", "\n- Chi phí AI: ${usd:.2}"));
+            if costs.len() < s.turns.len() {
+                text.push_str(&tf!(
+                    " for {} of the turns",
+                    " cho {} lượt có giá",
+                    costs.len()
+                ));
+            }
+            if costs.iter().any(|c| c.estimated) {
+                text.push_str(t!(" (estimate)", " (ước tính)"));
+            }
+        }
+        text
+    }
+    fn ui(&mut self, ui: &mut egui::Ui, s: &Session, patch: &str) -> Option<String> {
+        let mut issue = None;
+        if let Some(result) = self.work.as_ref().and_then(|rx| rx.try_recv().ok()) {
+            self.work = None;
+            match result {
+                Ok(Done::Tested(proof)) => {
+                    self.done.clear();
+                    self.proof = Some(proof);
+                }
+                Ok(Done::Committed(hash, patch)) => {
+                    self.done = tf!("Committed {hash}", "Đã commit {hash}");
+                    self.shipped = Some(patch);
+                }
+                Ok(Done::Pushed(page)) => {
+                    self.done = match page {
+                        Some(url) => {
+                            ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+                            t!(
+                                "Pushed. Finish the pull request in your browser.",
+                                "Đã đẩy. Hoàn tất pull request trong trình duyệt."
+                            )
+                        }
+                        None => t!(
+                            "Pushed. Create the pull request on your Git host.",
+                            "Đã đẩy. Tạo pull request trên máy chủ Git của bạn."
+                        ),
+                    }
+                    .into();
+                }
+                Err(e) => issue = Some(e.to_string()),
+            }
+        }
+        let base = s.worktree.as_ref().map_or("HEAD", |t| t.base.as_str());
+        let idle = self.work.is_none() && s.active().is_none();
+        let ready = idle && !patch.is_empty();
+        ui.horizontal(|ui| {
+            let run = ui
+                .add_enabled(
+                    ready && !self.test.trim().is_empty(),
+                    egui::Button::new(t!("Run test", "Chạy test")),
+                )
+                .on_hover_text(t!(
+                    "NyxOS runs this command itself, with your user permissions, for up to 10 minutes.",
+                    "NyxOS tự chạy lệnh này bằng quyền người dùng của bạn, tối đa 10 phút."
+                ))
+                .clicked();
+            ui.add_enabled(
+                idle,
+                egui::TextEdit::singleline(&mut self.test)
+                    .hint_text(t!("Test command, for example cargo test", "Lệnh test, ví dụ cargo test"))
+                    .desired_width(ui.available_width() - 12.),
+            );
+            if run {
+                let (dir, base) = (s.cwd.clone(), base.to_owned());
+                let (patch, test) = (patch.to_owned(), self.test.trim().to_owned());
+                self.done = t!("Running the test…", "Đang chạy test…").into();
+                self.work = Some(background(ui.ctx(), move || {
+                    project::verify(&dir, &base, &patch, &test).map(Done::Tested)
+                }));
+            }
+        });
+        if let Some(p) = self.proof.as_ref().filter(|p| p.patch == patch) {
+            let (tint, text) = if p.ok {
+                (
+                    GREEN,
+                    tf!(
+                        "Passed in {:.1} s on this diff",
+                        "Đã qua trong {:.1} giây trên diff này",
+                        p.seconds
+                    ),
+                )
+            } else {
+                (
+                    RED,
+                    t!("Failed on this diff", "Không qua trên diff này").into(),
+                )
+            };
+            ui.colored_label(tint, text)
+                .on_hover_text(context::truncate(&p.output, 3000));
+        }
+        ui.horizontal(|ui| {
+            let half = (ui.available_width() - 32.) / 2.;
+            ui.add_enabled(
+                idle,
+                egui::TextEdit::singleline(&mut self.title)
+                    .hint_text(t!("Title", "Tiêu đề"))
+                    .desired_width(half),
+            );
+            ui.add_enabled(
+                idle && self.shipped.is_none(),
+                egui::TextEdit::singleline(&mut self.branch)
+                    .hint_text(t!("Branch", "Nhánh"))
+                    .desired_width(ui.available_width() - 12.),
+            );
+        });
+        ui.add_enabled(
+            idle,
+            egui::TextEdit::multiline(&mut self.note)
+                .hint_text(t!(
+                    "What changed and why (optional)",
+                    "Thay đổi gì và vì sao (không bắt buộc)"
+                ))
+                .desired_rows(2)
+                .desired_width(ui.available_width() - 12.),
+        );
+        let evidence = self.evidence(s, self.shipped.as_deref().unwrap_or(patch));
+        ui.collapsing(
+            t!(
+                "Evidence added to the pull request",
+                "Bằng chứng thêm vào pull request"
+            ),
+            |ui| {
+                ui.label(&evidence);
+                let mut cost = !self.plain_cost;
+                ui.checkbox(&mut cost, t!("Include the AI cost", "Kèm chi phí AI"));
+                self.plain_cost = !cost;
+            },
+        );
+        let secret = self.shipped.is_none() && context::redact(patch) != patch;
+        if secret {
+            ui.colored_label(
+                GOLD,
+                t!(
+                    "The diff contains text that looks like a password or key.",
+                    "Diff có nội dung giống mật khẩu hoặc khóa."
+                ),
+            );
+            ui.checkbox(
+                &mut self.allow_secret,
+                t!(
+                    "I checked it. It is safe to commit.",
+                    "Tôi đã kiểm tra, có thể commit."
+                ),
+            );
+        }
+        ui.horizontal_wrapped(|ui| {
+            let fresh = self.shipped.as_deref() != Some(patch);
+            let named = !self.title.trim().is_empty() && !self.branch.trim().is_empty();
+            if ui
+                .add_enabled(ready && fresh && named && (!secret || self.allow_secret), primary(t!("Commit", "Commit")))
+                .on_hover_text(t!(
+                    "Commits exactly this diff on the branch. Git hooks do not run.",
+                    "Commit đúng diff này vào nhánh. Git hook không chạy."
+                ))
+                .clicked()
+            {
+                let (dir, base, patch) = (s.cwd.clone(), base.to_owned(), patch.to_owned());
+                let branch = self.branch.trim().to_owned();
+                let message = format!("{}\n\n{}", self.title.trim(), self.note.trim());
+                self.work = Some(background(ui.ctx(), move || {
+                    project::commit(&dir, &base, &patch, &branch, message.trim()).map(|hash| Done::Committed(hash, patch))
+                }));
+            }
+            if ui
+                .add_enabled(
+                    idle && self.shipped.is_some() && named,
+                    egui::Button::new(t!("Push and open pull request", "Đẩy và mở pull request")),
+                )
+                .on_hover_text(t!(
+                    "Uploads the branch to the remote, then opens the prefilled page in your browser.",
+                    "Tải nhánh lên remote, rồi mở trang đã điền sẵn trong trình duyệt."
+                ))
+                .clicked()
+            {
+                let (dir, branch) = (s.cwd.clone(), self.branch.trim().to_owned());
+                let title = self.title.trim().to_owned();
+                let body = format!("{}\n\n{evidence}", self.note.trim());
+                self.done = t!("Pushing…", "Đang đẩy…").into();
+                self.work = Some(background(ui.ctx(), move || {
+                    project::publish(&dir, &branch, &title, body.trim()).map(Done::Pushed)
+                }));
+            }
+            if self.work.is_some() {
+                ui.spinner();
+            }
+            ui.small(&self.done);
+        });
+        if issue.is_some() {
+            self.done.clear();
+        }
+        issue
+    }
 }
 impl Review {
     pub fn choose(&mut self, id: u64, slot: usize) {
@@ -86,8 +375,14 @@ impl Desktop {
             if let Ok(result) = rx.try_recv() {
                 r.request = None;
                 match result {
-                    Ok(data) => {
+                    Ok((data, branch)) => {
                         r.issue.clear();
+                        r.ship.fill(s, branch);
+                        if !data.is_empty() && data != r.patch {
+                            r.ship.shipped = None;
+                            r.ship.done.clear();
+                        }
+                        r.ship.allow_secret = false;
                         r.patch = data;
                         r.file = 0;
                         r.source = true;
@@ -128,7 +423,9 @@ impl Desktop {
                 r.confirm = None;
                 r.selected_line.clear();
                 r.start = None;
-                r.request = Some(background(ui.ctx(), move || project::diff(&dir, &base)));
+                r.request = Some(background(ui.ctx(), move || {
+                    Ok((project::diff(&dir, &base)?, project::feature_branch(&dir)))
+                }));
             }
             egui::ComboBox::from_id_salt("turn")
                 .selected_text(if r.source {
@@ -177,6 +474,15 @@ impl Desktop {
             .filter(|(_, line)| line.starts_with("diff --git "))
             .collect::<Vec<_>>();
         let mut draft = false;
+        if r.source && (!files.is_empty() || r.ship.shipped.is_some()) {
+            let shown = ui.collapsing(
+                t!("Commit and pull request", "Commit và pull request"),
+                |ui| r.ship.ui(ui, s, &r.patch),
+            );
+            if let Some(issue) = shown.body_returned.flatten() {
+                r.issue = issue;
+            }
+        }
         if files.is_empty() {
             ui.add_space(16.);
             ui.label(if r.source {
@@ -390,7 +696,7 @@ impl Desktop {
             ui.add(
                 egui::TextEdit::singleline(&mut r.comment)
                     .hint_text(t!("Describe the change you want…", "Yêu cầu chỉnh sửa…"))
-                    .desired_width((ui.available_width() - 192.).max(50.)),
+                    .desired_width((ui.available_width() - 224.).max(50.)),
             );
             if ui
                 .add_enabled(
